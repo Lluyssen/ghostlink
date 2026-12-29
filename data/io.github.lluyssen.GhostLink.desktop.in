@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=GhostLink
+GenericName=CyberGhost VPN
+Comment=Se connecter à CyberGhost VPN (client non officiel)
+Exec=@GHOSTLINK_EXEC@
+TryExec=@GHOSTLINK_EXEC@
+Icon=ghostlink
+Terminal=false
+StartupNotify=true
+StartupWMClass=ghostlink
+Categories=Network;System;Security;Qt;
+Keywords=cyberghost;cybergost;cyber ghost;ghost;vpn;openvpn;networkmanager;
