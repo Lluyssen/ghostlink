@@ -27,14 +27,35 @@ cd ghostlink
 
 L'application est installée dans `~/.local`, sans droits root.
 
-Ensuite, ouvrez le menu des applications et tapez **GhostLink**, **CyberGhost**, **cyber** ou **VPN** : GhostLink apparaît et se lance sans terminal.
+Ensuite, ouvrez le menu des applications et tapez les premières lettres de **GhostLink**, **CyberGhost**, **cyber** ou **VPN** (les fautes courantes comme *gostlink* ou *cybergost* marchent aussi) : GhostLink apparaît et se lance sans terminal.
 
-L'installation ajoute aussi l'icône dans la barre du haut à chaque ouverture de session : grise quand le VPN est coupé, turquoise quand il est actif. Un clic ouvre la fenêtre, le clic droit donne « Se connecter ». Pour ne pas l'ajouter : `AUTOSTART=0 ./install.sh`, ou décochez l'option dans les paramètres.
+Pour le garder dans le dock : clic droit sur son icône, puis **Épingler au dock**.
+
+### Icône dans la barre du haut
+
+L'installation lance GhostLink à chaque ouverture de session, réduit dans la barre du haut :
+
+- icône **grise** : VPN coupé ;
+- icône **turquoise** : VPN actif ;
+- clic : ouvre ou cache la fenêtre ;
+- clic droit : **Se connecter** / **Se déconnecter**, **Quitter**.
+
+Fermer la fenêtre ne quitte pas l'application : elle reste dans la barre. Pour quitter, menu **⋮** puis **Quitter**.
+
+Pour ne pas démarrer à l'ouverture de session : décochez l'option dans les paramètres, ou
+
+```bash
+AUTOSTART=0 ./install.sh          # à l'installation
+ghostlink --disable-autostart     # après coup
+ghostlink --enable-autostart      # pour le remettre
+```
+
+Sous GNOME, l'icône demande l'extension AppIndicator (active par défaut sur Ubuntu).
 
 Pour désinstaller :
 
 ```bash
-./uninstall.sh          # garde vos réglages
+./uninstall.sh          # garde vos réglages (retire aussi le démarrage automatique)
 ./uninstall.sh --purge  # supprime aussi réglages et profils
 ```
 
@@ -58,20 +79,21 @@ Un seul profil suffit : tous les pays et toutes les villes deviennent accessible
 | Favoris | Étoile **★**, puis filtre **★ Favoris** |
 | Identifiants, paramètres | Menu **⋮** en haut à droite |
 
-La carte du haut affiche l'état, l'adresse IP publique, la localisation et la durée de connexion.
+La carte du haut affiche l'état, l'adresse IP publique vue sur Internet, sa localisation et la durée de connexion. L'adresse est mise à jour 2 à 3 secondes après chaque connexion ou déconnexion.
 
 Paramètres disponibles :
 
 - **Protection IPv6** : bloque l'IPv6 pendant la connexion, pour éviter qu'il sorte hors du VPN.
-- **Connexion au démarrage**.
+- **Connexion au démarrage** : se connecte au dernier lieu utilisé.
+- **Icône à l'ouverture de session** : démarre GhostLink dans la barre du haut.
 - **Rester dans la barre système** à la fermeture de la fenêtre.
-- **Notifications**.
+- **Notifications** de connexion et de déconnexion.
 
 ### Limites
 
 - Pas de « kill switch » : si le tunnel tombe, le trafic IPv4 repasse par la connexion normale.
 - La liste des villes vient de l'outil officiel `cyberghostvpn`. Sans lui, seul le choix par pays est disponible.
-- Sous GNOME, l'icône de barre système demande l'extension AppIndicator.
+- L'adresse IP vient de `ipinfo.io`, ou de `api.ipify.org` en secours (sans la ville).
 
 ---
 
@@ -92,7 +114,7 @@ src/
 ├── services/              accès au système
 │   ├── NmController       commandes nmcli (import, connexion, réglages)
 │   ├── CgCatalog          liste des villes et serveurs via cyberghostvpn
-│   └── PublicIpService    IP publique et localisation
+│   └── PublicIpService    IP publique et localisation (ipinfo.io, secours ipify)
 ├── app/                   état de l'application
 │   ├── Settings           préférences et favoris enregistrés
 │   ├── Autostart          démarrage dans la barre système à la connexion
@@ -119,6 +141,8 @@ Les dépendances vont dans un seul sens : `ui` → `app` → `services` → `cor
   - pays : `87-1-<code>.cg-dialup.net`
   - ville : serveur le moins chargé, donné par `cyberghostvpn --country-code <code> --city <ville>`
 - **Suivi** : l'état de la connexion est relu toutes les 2 secondes avec `nmcli`.
+- **IP publique** : demandée 1,5 s après chaque changement d'état, sur une connexion neuve (la route change avec le tunnel), avec 4 essais au plus.
+- **Démarrage automatique** : fichier `~/.config/autostart/io.github.lluyssen.GhostLink.desktop`, qui lance `ghostlink --hidden`.
 
 ### Compiler et tester
 
