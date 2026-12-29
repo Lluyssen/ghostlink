@@ -127,6 +127,16 @@ void MainWindow::wire()
     connect(m_conn, &ConnectionManager::stateChanged, this, &MainWindow::onStateChanged);
     connect(m_conn, &ConnectionManager::profilesChanged, this, &MainWindow::refreshStatus);
     connect(m_conn, &ConnectionManager::errorOccurred, this, &MainWindow::showError);
+    connect(m_conn, &ConnectionManager::credentialsRequired, this, [this](const Target &t) {
+        showNormal();
+        raise();
+        activateWindow();
+        m_card->showError(NmController::missingSecretsMessage());
+        editCredentials(m_conn->profileUuids(), [this, t] {
+            m_card->clearError();
+            m_conn->connectTo(t);
+        });
+    });
     connect(m_conn, &ConnectionManager::profilesLoadedFirstTime, this, [this] {
         if (m_autoConnectDone || !m_prefs.connectOnStart || !m_conn->hasProfile())
             return;
@@ -248,7 +258,7 @@ void MainWindow::importProfile()
     });
 }
 
-void MainWindow::editCredentials(const QStringList &uuids)
+void MainWindow::editCredentials(const QStringList &uuids, std::function<void()> onSaved)
 {
     if (uuids.isEmpty()) {
         QMessageBox::information(this, tr("Identifiants"), tr("Importez d'abord un profil CyberGhost."));
@@ -266,11 +276,15 @@ void MainWindow::editCredentials(const QStringList &uuids)
             return;
     }
     m_settings.setVpnUser(dlg.user());
-    m_nm->setCredentials(uuids, dlg.user(), dlg.password(), [this](bool ok, const QString &msg) {
-        if (ok)
-            m_tray->notify(tr("Identifiants enregistrés"), tr("Vous pouvez vous connecter."));
-        else
+    m_nm->setCredentials(uuids, dlg.user(), dlg.password(), [this, onSaved](bool ok, const QString &msg) {
+        if (!ok) {
             showError(msg);
+            return;
+        }
+        if (onSaved)
+            onSaved();
+        else
+            m_tray->notify(tr("Identifiants enregistrés"), tr("Vous pouvez vous connecter."));
     });
 }
 

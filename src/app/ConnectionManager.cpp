@@ -197,8 +197,13 @@ void ConnectionManager::connectTo(const Target &t)
             if (!ok)
                 return fail(uuid, msg);
             m_settings->setCurrentTarget(t);
-            m_nm->activate(uuid, [this, uuid](bool ok2, const QString &msg2) {
-                if (!ok2 && m_pendingUuid == uuid)
+            m_nm->activate(uuid, [this, t, uuid](bool ok2, const QString &msg2) {
+                if (!ok2 && m_pendingUuid == uuid && msg2 == NmController::missingSecretsMessage()) {
+                    m_pendingUuid.clear();
+                    m_activeUuid.clear();
+                    setState(State::Disconnected);
+                    emit credentialsRequired(t);
+                } else if (!ok2 && m_pendingUuid == uuid)
                     fail(uuid, msg2);
                 else
                     m_nm->pollActive();

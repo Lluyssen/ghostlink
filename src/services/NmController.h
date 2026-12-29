@@ -44,6 +44,9 @@ public:
 
     bool nmcliAvailable() const;
 
+    // Error text returned when the VPN password is not stored in the profile.
+    static QString missingSecretsMessage();
+
 signals:
     void profilesChanged(const QList<ghostlink::VpnProfile> &profiles);
     void activeChanged(const QList<ghostlink::ActiveConnection> &active);
