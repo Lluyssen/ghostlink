@@ -14,15 +14,15 @@ using ui::makeLabel;
 
 namespace {
 
-QFrame *makeTile(const QString &caption, QLabel **value, QWidget *parent)
+QFrame *makeTile(const QString &caption, QLabel **value, const char *valueStyle, QWidget *parent)
 {
     auto *tile = new QFrame(parent);
     tile->setObjectName(QStringLiteral("tile"));
     auto *lay = new QVBoxLayout(tile);
-    lay->setContentsMargins(10, 7, 10, 7);
-    lay->setSpacing(1);
-    lay->addWidget(makeLabel(caption.toUpper(), "caption", tile));
-    *value = makeLabel(QStringLiteral("—"), "value", tile);
+    lay->setContentsMargins(12, 8, 12, 8);
+    lay->setSpacing(2);
+    lay->addWidget(makeLabel(caption, "caption", tile));
+    *value = makeLabel(QStringLiteral("—"), valueStyle, tile);
     (*value)->setTextInteractionFlags(Qt::TextSelectableByMouse);
     lay->addWidget(*value);
     return tile;
@@ -35,7 +35,7 @@ StatusCard::StatusCard(QWidget *parent)
 {
     setObjectName(QStringLiteral("card"));
     auto *lay = new QVBoxLayout(this);
-    lay->setContentsMargins(16, 14, 16, 14);
+    lay->setContentsMargins(20, 20, 20, 20);
     lay->setSpacing(8);
 
     m_power = new PowerButton(this);
@@ -49,9 +49,9 @@ StatusCard::StatusCard(QWidget *parent)
 
     auto *tiles = new QHBoxLayout;
     tiles->setSpacing(8);
-    tiles->addWidget(makeTile(tr("Adresse IP"), &m_ip, this), 3);
-    tiles->addWidget(makeTile(tr("Localisation"), &m_place, this), 3);
-    tiles->addWidget(makeTile(tr("Durée"), &m_duration, this), 2);
+    tiles->addWidget(makeTile(tr("Adresse IP"), &m_ip, "figure", this), 3);
+    tiles->addWidget(makeTile(tr("Localisation"), &m_place, "value", this), 3);
+    tiles->addWidget(makeTile(tr("Durée"), &m_duration, "figure", this), 2);
 
     m_error = makeLabel(QString(), "error", this);
     m_error->setWordWrap(true);
@@ -60,7 +60,7 @@ StatusCard::StatusCard(QWidget *parent)
     lay->addWidget(m_power, 0, Qt::AlignHCenter);
     lay->addWidget(m_status);
     lay->addWidget(m_pill, 0, Qt::AlignHCenter);
-    lay->addSpacing(4);
+    lay->addSpacing(12);
     lay->addLayout(tiles);
     lay->addWidget(m_error);
 

@@ -24,10 +24,7 @@ QIcon appIcon(bool connected)
         shield.cubicTo(s * 0.88, s * 0.62, s * 0.70, s * 0.84, s * 0.50, s * 0.95);
         shield.cubicTo(s * 0.30, s * 0.84, s * 0.12, s * 0.62, s * 0.12, s * 0.22);
         shield.closeSubpath();
-        QLinearGradient g(0, 0, s, s);
-        g.setColorAt(0, QColor(0x1b, 0x27, 0x42));
-        g.setColorAt(1, theme::kBackground);
-        p.setBrush(g);
+        p.setBrush(theme::kCardHigh);
         p.setPen(QPen(connected ? theme::kOk : theme::kAccent, qMax(1.0, s * 0.05)));
         p.drawPath(shield);
 

@@ -46,8 +46,8 @@ MainWindow::MainWindow(QWidget *parent)
 
     auto *central = new QWidget(this);
     auto *root = new QVBoxLayout(central);
-    root->setContentsMargins(18, 14, 18, 14);
-    root->setSpacing(12);
+    root->setContentsMargins(20, 16, 20, 16);
+    root->setSpacing(16);
 
     m_card = new StatusCard(central);
     m_list = new LocationList(m_catalog, central);
@@ -83,10 +83,8 @@ QWidget *MainWindow::buildHeader()
     lay->setContentsMargins(0, 0, 0, 0);
 
     auto *logo = new QLabel(header);
-    logo->setPixmap(appIcon().pixmap(28, 28));
-    auto *name = makeLabel(QStringLiteral("Ghost<span style=\"color:#2dd4bf;\">Link</span>"),
-                           "brand", header);
-    name->setTextFormat(Qt::RichText);
+    logo->setPixmap(appIcon().pixmap(24, 24));
+    auto *name = makeLabel(QStringLiteral("GhostLink"), "brand", header);
 
     auto *menuBtn = new QToolButton(header);
     menuBtn->setObjectName(QStringLiteral("iconButton"));
@@ -107,7 +105,7 @@ QWidget *MainWindow::buildHeader()
     menuBtn->setMenu(menu);
 
     lay->addWidget(logo);
-    lay->addSpacing(6);
+    lay->addSpacing(8);
     lay->addWidget(name);
     lay->addStretch();
     lay->addWidget(menuBtn);

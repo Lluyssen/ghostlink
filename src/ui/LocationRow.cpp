@@ -19,18 +19,15 @@ LocationRow::LocationRow(const Target &target, const QString &title, const QStri
 {
     setAttribute(Qt::WA_TranslucentBackground);
     auto *lay = new QHBoxLayout(this);
-    lay->setContentsMargins(12, 9, 8, 9);
+    lay->setContentsMargins(12, 8, 8, 8);
     lay->setSpacing(12);
 
-    auto *flag = new QLabel(flagEmoji(target.countryCode), this);
-    QFont f(ui::emojiFont());
-    f.setPointSize(target.isCountry() ? 17 : 13);
-    flag->setFont(f);
-    flag->setFixedWidth(30);
+    auto *flag = makeLabel(flagEmoji(target.countryCode), target.isCountry() ? "flag" : "flagSmall", this);
+    flag->setFixedWidth(24);
     flag->setAlignment(Qt::AlignCenter);
 
     auto *texts = new QVBoxLayout;
-    texts->setSpacing(0);
+    texts->setSpacing(2);
     texts->addWidget(makeLabel(title, "rowTitle", this));
     if (!subtitle.isEmpty())
         texts->addWidget(makeLabel(subtitle, "rowSub", this));
@@ -48,6 +45,12 @@ LocationRow::LocationRow(const Target &target, const QString &title, const QStri
 
     lay->addWidget(flag);
     lay->addLayout(texts, 1);
+    if (target.isCountry()) {
+        // Signature: the ISO code as a small mono keycap.
+        auto *code = makeLabel(target.countryCode, "code", this);
+        code->setAlignment(Qt::AlignCenter);
+        lay->addWidget(code);
+    }
     lay->addWidget(m_badge);
     lay->addWidget(star);
 
