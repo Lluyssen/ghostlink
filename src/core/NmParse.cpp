@@ -31,6 +31,17 @@ QString remoteFromVpnData(const QString &vpnData)
     return m.hasMatch() ? m.captured(1) : QString();
 }
 
+int remotePortFromVpnData(const QString &vpnData)
+{
+    static const QRegularExpression re(
+        QStringLiteral(R"((?:^|,)\s*remote\s*=\s*[A-Za-z0-9.-]+\\?:(\d{1,5}))"));
+    const auto m = re.match(vpnData);
+    if (!m.hasMatch())
+        return 443;
+    const int port = m.captured(1).toInt();
+    return port > 0 && port < 65536 ? port : 443;
+}
+
 bool isCyberGhostHost(const QString &host)
 {
     return host.endsWith(QLatin1String(".cg-dialup.net"), Qt::CaseInsensitive);
@@ -48,7 +59,9 @@ QList<VpnProfile> parseProfiles(const QString &output)
         VpnProfile p;
         p.uuid = lines[0].trimmed();
         p.name = lines[1].trimmed();
-        p.host = remoteFromVpnData(lines.mid(2).join(QLatin1Char(' ')));
+        const QString data = lines.mid(2).join(QLatin1Char(' '));
+        p.host = remoteFromVpnData(data);
+        p.port = remotePortFromVpnData(data);
         if (p.uuid.isEmpty() || !isCyberGhostHost(p.host))
             continue;
         p.countryCode = countryCodeFromHost(p.host);

@@ -215,6 +215,13 @@ void NmController::setIpv6Protection(const QStringList &uuids, bool enabled, Cal
     runChain(cmds, done);
 }
 
+void NmController::setRemote(const QString &uuid, const QString &host, int port, Callback done)
+{
+    runChain({{"connection", "modify", "uuid", uuid, "+vpn.data",
+               QStringLiteral("remote=%1:%2").arg(host).arg(port)}},
+             done);
+}
+
 void NmController::importProfile(const QString &path, bool ipv6Protection, Callback done)
 {
     auto fail = [done](const QString &msg) { if (done) done(false, msg); };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QString>
 
 namespace ghostlink {
@@ -8,6 +9,9 @@ namespace ghostlink {
 // host name such as "87-1-fr.cg-dialup.net". Returns an empty string when
 // no code can be found. The result is always upper case.
 QString countryCodeFromHost(const QString &host);
+
+// ISO code -> French name table ("UK" is an alias of "GB").
+const QHash<QString, QString> &countryNames();
 
 // French display name for an ISO country code ("FR" -> "France").
 // Unknown codes are returned unchanged.

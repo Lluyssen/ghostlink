@@ -25,7 +25,7 @@ QString countryCodeFromHost(const QString &host)
     return {};
 }
 
-QString countryName(const QString &code)
+const QHash<QString, QString> &countryNames()
 {
     static const QHash<QString, QString> names = {
         {"AD", "Andorre"}, {"AE", "Émirats arabes unis"}, {"AL", "Albanie"},
@@ -61,8 +61,13 @@ QString countryName(const QString &code)
         {"UY", "Uruguay"}, {"VE", "Venezuela"}, {"VN", "Viêt Nam"},
         {"ZA", "Afrique du Sud"},
     };
+    return names;
+}
+
+QString countryName(const QString &code)
+{
     const QString key = code.toUpper();
-    return names.value(key, key);
+    return countryNames().value(key, key);
 }
 
 QString flagEmoji(const QString &code)

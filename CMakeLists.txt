@@ -3,6 +3,7 @@ project(GhostLink VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -14,6 +15,7 @@ set(CMAKE_AUTOMOC ON)
 # Pure logic (parsing, profile validation) — no GUI, unit tested.
 add_library(ghostlink_core STATIC
     src/core/Countries.cpp
+    src/core/Locations.cpp
     src/core/NmParse.cpp
     src/core/Ovpn.cpp
 )
@@ -22,6 +24,7 @@ target_link_libraries(ghostlink_core PUBLIC Qt6::Core)
 
 add_executable(ghostlink
     src/main.cpp
+    src/ui/CgCatalog.cpp
     src/ui/Dialogs.cpp
     src/ui/MainWindow.cpp
     src/ui/NmController.cpp

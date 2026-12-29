@@ -35,6 +35,9 @@ public:
     // real IPv6 address cannot leak outside the tunnel.
     void setIpv6Protection(const QStringList &uuids, bool enabled, Callback done);
 
+    // Points a profile at another CyberGhost server (same certificates).
+    void setRemote(const QString &uuid, const QString &host, int port, Callback done);
+
     // Imports a CyberGhost "OpenVPN" archive (.zip) or a single .ovpn file.
     // On success `done` receives the new profile UUID as message.
     void importProfile(const QString &path, bool ipv6Protection, Callback done);

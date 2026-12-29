@@ -18,7 +18,11 @@ NetworkManager, qui gère déjà OpenVPN très bien, et ajoute une interface sim
 
 - Gros bouton de connexion avec état animé (non protégé / connexion / protégé) et chronomètre.
 - IP publique et localisation affichées (via ipinfo.io).
-- Liste des serveurs importés avec drapeau, recherche, favoris et menu clic droit.
+- **Tous les pays CyberGhost** à partir d'un seul profil importé (pays vérifiés par DNS).
+- **Choix de la ville** (flèche « › ») avec charge et nombre de serveurs ; GhostLink prend le
+  serveur le moins chargé. Nécessite l'outil officiel `cyberghostvpn` installé et configuré
+  (il liste les villes sans droits root).
+- Recherche, favoris (pays et villes) et menu clic droit.
 - Import en un clic du `.zip` (ou `.ovpn`) téléchargé sur CyberGhost.
 - **Protection anti-fuite IPv6** : l'IPv6 est routé vers un trou noir tant que le VPN est actif.
 - Icône dans la barre système, notifications, connexion automatique au lancement, instance unique.
@@ -48,8 +52,10 @@ et le plugin OpenVPN de NetworkManager, puis lancez `./install.sh`.
    Attention : ce ne sont **pas** l'e-mail et le mot de passe de votre compte.
 4. Cliquez sur le gros bouton.
 
-Pour ajouter un autre pays, téléchargez un autre `.zip` et importez-le. Les profils déjà présents
-dans NetworkManager vers un serveur `*.cg-dialup.net` sont détectés automatiquement.
+Un seul profil suffit : double-cliquez sur un pays pour vous y connecter, ou ouvrez ses villes
+avec « › ». Les certificats et identifiants restent les mêmes, GhostLink change seulement le
+serveur du profil. Les profils déjà présents dans NetworkManager vers un serveur
+`*.cg-dialup.net` sont détectés automatiquement.
 
 ## Sécurité
 
@@ -72,6 +78,13 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
 cmake --build build -j
 ctest --test-dir build --output-on-failure
 ./build/ghostlink
+```
+
+Capture de la fenêtre pour vérifier le rendu (se lance à côté d'une instance ouverte) :
+
+```bash
+GHOSTLINK_SCREENSHOT=/tmp/shot.png ./build/ghostlink
+GHOSTLINK_SCREENSHOT=/tmp/villes.png GHOSTLINK_SCREENSHOT_CITIES=FR ./build/ghostlink
 ```
 
 Organisation :

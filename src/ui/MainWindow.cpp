@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "CgCatalog.h"
 #include "NmController.h"
 #include "Theme.h"
 #include "core/Countries.h"
@@ -28,16 +29,12 @@ namespace ghostlink {
 
 namespace {
 
-constexpr int kUuidRole = Qt::UserRole + 1;
-constexpr int kSortRole = Qt::UserRole + 2;
-
-QString displayCountry(const VpnProfile &p)
-{
-    return p.countryCode.isEmpty() ? p.name : countryName(p.countryCode);
-}
+constexpr int kKeyRole = Qt::UserRole + 1;    // Target key
+constexpr int kSearchRole = Qt::UserRole + 2; // lower-case text used by the search box
 
 // Flags need a colour emoji font; Qt does not always fall back to it alone.
 const QString kEmojiFont = QStringLiteral("Noto Color Emoji");
+const QString kDefaultPrefix = QStringLiteral("87-1");
 
 QString flagHtml(const QString &cc)
 {
@@ -51,28 +48,42 @@ QLabel *label(const QString &text, const char *objectName, QWidget *parent)
     return l;
 }
 
+QString loadText(int load)
+{
+    return load < 0 ? QString() : QObject::tr("Charge %1 %").arg(load);
+}
+
 } // namespace
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , m_nm(new NmController(this))
+    , m_catalog(new CgCatalog(this))
 {
     setWindowTitle(QStringLiteral("GhostLink"));
     setWindowIcon(theme::appIcon());
-    resize(430, 760);
-    setMinimumSize(380, 620);
+    resize(430, 780);
+    setMinimumSize(380, 640);
 
     m_settings.ipv6Protection = m_store.value("ipv6Protection", true).toBool();
     m_settings.connectOnStart = m_store.value("connectOnStart", false).toBool();
     m_settings.closeToTray = m_store.value("closeToTray", true).toBool();
     m_settings.notifications = m_store.value("notifications", true).toBool();
-    m_favorites = m_store.value("favorites").toStringList();
+    for (const QString &k : m_store.value("favorites").toStringList())
+        if (Target::fromKey(k).isValid())
+            m_favorites << k;
+    m_prefix = m_store.value("hostPrefix", kDefaultPrefix).toString();
+    m_currentTarget = Target::fromKey(m_store.value("currentTarget").toString());
 
     buildUi();
     buildTray();
 
     connect(m_nm, &NmController::profilesChanged, this, &MainWindow::onProfiles);
     connect(m_nm, &NmController::activeChanged, this, &MainWindow::onActive);
+    connect(m_catalog, &CgCatalog::countryChecked, this, [this] {
+        if (m_viewCountry.isEmpty())
+            applyFilter();
+    });
     connect(&m_poll, &QTimer::timeout, m_nm, &NmController::pollActive);
     connect(&m_tick, &QTimer::timeout, this, &MainWindow::tick);
     m_poll.start(2000);
@@ -160,37 +171,54 @@ void MainWindow::buildUi()
     cardLay->addWidget(m_error);
     root->addWidget(card);
 
-    // Server list
+    // Location list header: back button (cities view) + title + import
     auto *listHeader = new QHBoxLayout;
-    listHeader->addWidget(label(tr("Serveurs"), "title", central));
-    listHeader->addStretch();
+    m_back = new QToolButton(central);
+    m_back->setText(QStringLiteral("‹"));
+    m_back->setToolTip(tr("Retour aux pays"));
+    m_back->setStyleSheet(QStringLiteral("font-size:18pt; padding:0 8px;"));
+    m_back->hide();
+    connect(m_back, &QToolButton::clicked, this, &MainWindow::showCountries);
+    m_listTitle = label(tr("Pays"), "title", central);
+    m_listTitle->setTextFormat(Qt::RichText);
     auto *importBtn = new QPushButton(tr("+ Importer"), central);
     importBtn->setToolTip(tr("Importer un fichier .zip ou .ovpn téléchargé sur CyberGhost"));
     connect(importBtn, &QPushButton::clicked, this, &MainWindow::importProfile);
+    listHeader->addWidget(m_back);
+    listHeader->addWidget(m_listTitle);
+    listHeader->addStretch();
     listHeader->addWidget(importBtn);
     root->addLayout(listHeader);
 
     m_search = new QLineEdit(central);
-    m_search->setPlaceholderText(tr("Rechercher un pays ou un serveur"));
+    m_search->setPlaceholderText(tr("Rechercher un pays"));
     m_search->setClearButtonEnabled(true);
     connect(m_search, &QLineEdit::textChanged, this, &MainWindow::applyFilter);
     root->addWidget(m_search);
+
+    m_listInfo = label(QString(), "muted", central);
+    m_listInfo->setAlignment(Qt::AlignCenter);
+    m_listInfo->setWordWrap(true);
+    m_listInfo->hide();
+    root->addWidget(m_listInfo);
 
     m_listStack = new QStackedWidget(central);
     m_list = new QListWidget(m_listStack);
     m_list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_list->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_list, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem *it) {
-        connectTo(it->data(kUuidRole).toString());
+        connectTo(Target::fromKey(it->data(kKeyRole).toString()));
     });
+    connect(m_list, &QListWidget::currentItemChanged, this, [this] { setUiState(m_state); });
     connect(m_list, &QListWidget::customContextMenuRequested, this, &MainWindow::showRowMenu);
 
     auto *empty = new QWidget(m_listStack);
     auto *emptyLay = new QVBoxLayout(empty);
     emptyLay->addStretch();
-    auto *emptyText = label(tr("Aucun serveur CyberGhost.\n\nTéléchargez un profil OpenVPN "
+    auto *emptyText = label(tr("Aucun profil CyberGhost.\n\nTéléchargez un profil OpenVPN "
                                "(configuration manuelle) dans votre espace CyberGhost, "
-                               "puis importez le fichier .zip."), "muted", empty);
+                               "puis importez le fichier .zip. Un seul profil suffit : "
+                               "tous les pays et villes deviennent accessibles."), "muted", empty);
     emptyText->setWordWrap(true);
     emptyText->setAlignment(Qt::AlignCenter);
     auto *emptyBtn = new QPushButton(tr("Importer un profil"), empty);
@@ -243,7 +271,8 @@ void MainWindow::buildTray()
     m_tray->show();
 }
 
-QWidget *MainWindow::buildRow(const VpnProfile &p)
+QWidget *MainWindow::buildRow(const Target &t, const QString &title, const QString &subtitle,
+                              bool withCitiesButton)
 {
     auto *w = new QWidget;
     w->setAttribute(Qt::WA_TranslucentBackground);
@@ -251,20 +280,22 @@ QWidget *MainWindow::buildRow(const VpnProfile &p)
     lay->setContentsMargins(10, 8, 6, 8);
     lay->setSpacing(10);
 
-    auto *flag = new QLabel(flagEmoji(p.countryCode), w);
+    auto *flag = new QLabel(flagEmoji(t.countryCode), w);
     QFont f(kEmojiFont);
-    f.setPointSize(18);
+    f.setPointSize(t.isCountry() ? 18 : 13);
     flag->setFont(f);
+    flag->setFixedWidth(34);
+    flag->setAlignment(Qt::AlignCenter);
 
     auto *texts = new QVBoxLayout;
     texts->setSpacing(0);
-    auto *country = new QLabel(displayCountry(p), w);
-    QFont cf = country->font();
-    cf.setBold(true);
-    country->setFont(cf);
-    auto *host = label(p.host, "muted", w);
-    texts->addWidget(country);
-    texts->addWidget(host);
+    auto *main = new QLabel(title, w);
+    QFont mf = main->font();
+    mf.setBold(true);
+    main->setFont(mf);
+    texts->addWidget(main);
+    if (!subtitle.isEmpty())
+        texts->addWidget(label(subtitle, "muted", w));
 
     auto *badge = new QLabel(w);
     badge->setObjectName(QStringLiteral("badge"));
@@ -273,39 +304,255 @@ QWidget *MainWindow::buildRow(const VpnProfile &p)
     auto *star = new QToolButton(w);
     star->setObjectName(QStringLiteral("star"));
     star->setCheckable(true);
-    star->setChecked(m_favorites.contains(p.uuid));
+    star->setChecked(m_favorites.contains(t.key()));
     star->setText(QStringLiteral("★"));
     star->setToolTip(tr("Favori"));
-    const QString uuid = p.uuid;
-    connect(star, &QToolButton::clicked, this, [this, uuid] { toggleFavorite(uuid); });
+    connect(star, &QToolButton::clicked, this, [this, t] { toggleFavorite(t); });
 
     lay->addWidget(flag);
     lay->addLayout(texts, 1);
     lay->addWidget(badge);
     lay->addWidget(star);
+
+    if (withCitiesButton) {
+        auto *cities = new QToolButton(w);
+        cities->setText(QStringLiteral("›"));
+        cities->setToolTip(tr("Choisir une ville"));
+        cities->setStyleSheet(QStringLiteral("font-size:16pt; padding:0 8px; color:#94a3b8;"));
+        const QString cc = t.countryCode;
+        connect(cities, &QToolButton::clicked, this, [this, cc] { showCities(cc); });
+        lay->addWidget(cities);
+    }
     return w;
+}
+
+// ---------------------------------------------------------------- lists
+
+void MainWindow::showCountries()
+{
+    m_viewCountry.clear();
+    ++m_cityRequest;
+    m_back->hide();
+    m_listTitle->setText(tr("Pays"));
+    m_search->clear();
+    m_search->setPlaceholderText(tr("Rechercher un pays"));
+    m_listInfo->hide();
+    fillCountries();
+}
+
+void MainWindow::showCities(const QString &cc)
+{
+    m_viewCountry = cc.toUpper();
+    m_back->show();
+    m_listTitle->setText(QStringLiteral("%1 %2").arg(flagHtml(cc), countryName(cc).toHtmlEscaped()));
+    m_search->clear();
+    m_search->setPlaceholderText(tr("Rechercher une ville"));
+    m_list->clear();
+
+    const QList<CliRow> cached = m_catalog->cachedCities(m_viewCountry);
+    if (!cached.isEmpty()) {
+        fillCities(m_viewCountry, cached);
+        return;
+    }
+    fillCities(m_viewCountry, {});
+    m_listInfo->setText(tr("Chargement des villes…"));
+    m_listInfo->show();
+    const int request = ++m_cityRequest;
+    m_catalog->cities(m_viewCountry, [this, request, cc](const QList<CliRow> &rows, const QString &err) {
+        if (request != m_cityRequest)
+            return;
+        if (!err.isEmpty()) {
+            m_listInfo->setText(err);
+            m_listInfo->show();
+            return;
+        }
+        m_listInfo->hide();
+        fillCities(cc.toUpper(), rows);
+    });
+}
+
+void MainWindow::fillCountries()
+{
+    const QString selected = m_list->currentItem() ? m_list->currentItem()->data(kKeyRole).toString()
+                                                   : QString();
+    m_list->clear();
+    QStringList codes = knownCountryCodes();
+    std::sort(codes.begin(), codes.end(), [this](const QString &a, const QString &b) {
+        const bool fa = m_favorites.contains(a), fb = m_favorites.contains(b);
+        if (fa != fb)
+            return fa;
+        return QString::localeAwareCompare(countryName(a), countryName(b)) < 0;
+    });
+
+    // Favourite cities first, above the countries.
+    for (const QString &key : m_favorites) {
+        const Target t = Target::fromKey(key);
+        if (t.isCountry())
+            continue;
+        auto *item = new QListWidgetItem(m_list);
+        item->setData(kKeyRole, key);
+        item->setData(kSearchRole, QStringLiteral("%1 %2 %3")
+                                       .arg(t.city, countryName(t.countryCode), t.countryCode).toLower());
+        QWidget *row = buildRow(t, t.city, countryName(t.countryCode), false);
+        item->setSizeHint(row->sizeHint());
+        m_list->setItemWidget(item, row);
+        if (key == selected)
+            m_list->setCurrentItem(item);
+    }
+
+    const bool cities = m_catalog->citiesAvailable();
+    for (const QString &cc : codes) {
+        const Target t{cc, QString()};
+        auto *item = new QListWidgetItem(m_list);
+        item->setData(kKeyRole, t.key());
+        item->setData(kSearchRole, QStringLiteral("%1 %2").arg(countryName(cc), cc).toLower());
+        QWidget *row = buildRow(t, countryName(cc), tr("Meilleur serveur"), cities);
+        item->setSizeHint(row->sizeHint());
+        m_list->setItemWidget(item, row);
+        if (t.key() == selected)
+            m_list->setCurrentItem(item);
+    }
+    applyFilter();
+    refreshRowBadges();
+}
+
+void MainWindow::fillCities(const QString &cc, const QList<CliRow> &rows)
+{
+    m_list->clear();
+    // First row: best server of the whole country.
+    {
+        const Target t{cc, QString()};
+        auto *item = new QListWidgetItem(m_list);
+        item->setData(kKeyRole, t.key());
+        item->setData(kSearchRole, QString());
+        QWidget *row = buildRow(t, tr("Meilleur serveur du pays"), tr("Choix automatique"), false);
+        item->setSizeHint(row->sizeHint());
+        m_list->setItemWidget(item, row);
+    }
+
+    QList<CliRow> sorted = rows;
+    std::sort(sorted.begin(), sorted.end(), [this, cc](const CliRow &a, const CliRow &b) {
+        const bool fa = m_favorites.contains(Target{cc, a.city}.key());
+        const bool fb = m_favorites.contains(Target{cc, b.city}.key());
+        if (fa != fb)
+            return fa;
+        return QString::localeAwareCompare(a.city, b.city) < 0;
+    });
+    for (const CliRow &r : sorted) {
+        const Target t{cc, r.city};
+        QStringList sub;
+        if (r.load >= 0)
+            sub << loadText(r.load);
+        bool isCount = false;
+        const int servers = r.instance.toInt(&isCount);
+        if (isCount)
+            sub << tr("%n serveur(s)", nullptr, servers);
+        auto *item = new QListWidgetItem(m_list);
+        item->setData(kKeyRole, t.key());
+        item->setData(kSearchRole, r.city.toLower());
+        QWidget *row = buildRow(t, r.city, sub.join(QStringLiteral(" · ")), false);
+        item->setSizeHint(row->sizeHint());
+        m_list->setItemWidget(item, row);
+    }
+    applyFilter();
+    refreshRowBadges();
+}
+
+void MainWindow::refreshRowBadges()
+{
+    const bool connected = m_state == UiState::Connected;
+    const bool busy = m_state == UiState::Connecting;
+    for (int i = 0; i < m_list->count(); ++i) {
+        QListWidgetItem *it = m_list->item(i);
+        QWidget *row = m_list->itemWidget(it);
+        auto *badge = row ? row->findChild<QLabel *>(QStringLiteral("badge")) : nullptr;
+        if (!badge)
+            continue;
+        const Target t = Target::fromKey(it->data(kKeyRole).toString());
+        // A country row also lights up when one of its cities is in use.
+        const bool match = t == m_currentTarget
+            || (t.isCountry() && m_viewCountry.isEmpty() && t.countryCode == m_currentTarget.countryCode);
+        if (match && connected)
+            badge->setText(tr("● Connecté"));
+        else if (match && busy)
+            badge->setText(QStringLiteral("…"));
+        else
+            badge->clear();
+    }
+}
+
+void MainWindow::applyFilter()
+{
+    const QString q = m_search->text().trimmed().toLower();
+    for (int i = 0; i < m_list->count(); ++i) {
+        QListWidgetItem *it = m_list->item(i);
+        const Target t = Target::fromKey(it->data(kKeyRole).toString());
+        bool hidden = !q.isEmpty() && !it->data(kSearchRole).toString().contains(q);
+        if (m_viewCountry.isEmpty() && m_catalog->isCountryChecked(t.countryCode)
+            && !m_catalog->isCountryAvailable(t.countryCode))
+            hidden = true; // no CyberGhost server in this country
+        it->setHidden(hidden);
+    }
 }
 
 // ---------------------------------------------------------------- state
 
+const VpnProfile *MainWindow::profile(const QString &uuid) const
+{
+    if (uuid.isEmpty())
+        return nullptr;
+    for (const auto &p : m_profiles)
+        if (p.uuid == uuid)
+            return &p;
+    return nullptr;
+}
+
+const VpnProfile *MainWindow::baseProfile() const
+{
+    if (const VpnProfile *p = profile(m_store.value("baseUuid").toString()))
+        return p;
+    return m_profiles.isEmpty() ? nullptr : &m_profiles.first();
+}
+
 void MainWindow::onProfiles(const QList<VpnProfile> &profiles)
 {
+    const bool first = !m_profilesLoaded;
     m_profiles = profiles;
     m_profilesLoaded = true;
-    rebuildList();
+
+    if (const VpnProfile *base = baseProfile()) {
+        m_store.setValue("baseUuid", base->uuid);
+        const QString prefix = hostPrefix(base->host);
+        if (!prefix.isEmpty() && prefix != m_prefix) {
+            m_prefix = prefix;
+            m_store.setValue("hostPrefix", prefix);
+        }
+        if (!m_currentTarget.isValid()) {
+            const QString cc = countryCodeFromHost(base->host);
+            if (!cc.isEmpty())
+                m_currentTarget = Target{cc, QString()};
+            else if (!m_currentTarget.isValid())
+                m_currentTarget = {};
+        }
+        m_catalog->checkCountries(m_prefix);
+    }
+    m_listStack->setCurrentIndex(m_profiles.isEmpty() ? 1 : 0);
+    if (first)
+        fillCountries();
     m_nm->pollActive();
 
     if (!m_autoConnectDone) {
         m_autoConnectDone = true;
         if (m_settings.connectOnStart && m_state == UiState::Disconnected) {
-            const QString target = defaultTarget();
-            if (!target.isEmpty())
+            const Target target = defaultTarget();
+            if (target.isValid())
                 QTimer::singleShot(800, this, [this, target] {
                     if (m_state == UiState::Disconnected)
                         connectTo(target);
                 });
         }
     }
+    setUiState(m_state);
 }
 
 void MainWindow::onActive(const QList<ActiveConnection> &active)
@@ -319,10 +566,10 @@ void MainWindow::onActive(const QList<ActiveConnection> &active)
         }
     }
 
-    // A profile activated outside the app that we don't know yet.
-    if (uuid.isEmpty()) {
+    // A CyberGhost profile activated outside the app that we don't know yet.
+    if (uuid.isEmpty() && m_profilesLoaded) {
         for (const auto &a : active)
-            if (a.type == QLatin1String("vpn") && !profile(a.uuid) && m_profilesLoaded) {
+            if (a.type == QLatin1String("vpn") && !profile(a.uuid)) {
                 m_nm->refreshProfiles();
                 break;
             }
@@ -343,22 +590,31 @@ void MainWindow::onActive(const QList<ActiveConnection> &active)
     setUiState(s);
 }
 
+QString MainWindow::describe(const Target &t, bool withFlag) const
+{
+    if (!t.isValid())
+        return QString();
+    QString text = countryName(t.countryCode).toHtmlEscaped();
+    if (!t.isCountry())
+        text = t.city.toHtmlEscaped() + QStringLiteral(", ") + text;
+    return withFlag ? flagHtml(t.countryCode) + QLatin1Char(' ') + text : text;
+}
+
 void MainWindow::setUiState(UiState s)
 {
     const UiState old = m_state;
     m_state = s;
-    const VpnProfile *p = profile(m_activeUuid.isEmpty() ? m_pendingUuid : m_activeUuid);
+    const QString where = describe(m_currentTarget);
 
     switch (s) {
     case UiState::Disconnected:
         m_power->setState(PowerButton::State::Disconnected);
         m_status->setText(tr("Non protégé"));
         m_status->setStyleSheet(QStringLiteral("color:#f43f5e;"));
-        if (const VpnProfile *t = profile(defaultTarget()))
-            m_server->setText(tr("Prêt : %1 %2").arg(flagHtml(t->countryCode), displayCountry(*t).toHtmlEscaped()));
+        if (m_profiles.isEmpty())
+            m_server->setText(tr("Importez un profil pour commencer"));
         else
-            m_server->setText(m_profiles.isEmpty() ? tr("Importez un profil pour commencer")
-                                                   : QString());
+            m_server->setText(tr("Prêt : %1").arg(describe(defaultTarget())));
         m_timer->hide();
         m_since.invalidate();
         break;
@@ -366,18 +622,17 @@ void MainWindow::setUiState(UiState s)
         m_power->setState(PowerButton::State::Connecting);
         m_status->setText(tr("Connexion…"));
         m_status->setStyleSheet(QStringLiteral("color:#f59e0b;"));
-        if (p)
-            m_server->setText(QStringLiteral("%1 %2 · %3").arg(flagHtml(p->countryCode),
-                                                               displayCountry(*p).toHtmlEscaped(), p->host));
+        m_server->setText(where);
         m_timer->hide();
         break;
     case UiState::Connected:
         m_power->setState(PowerButton::State::Connected);
         m_status->setText(tr("Protégé"));
         m_status->setStyleSheet(QStringLiteral("color:#10b981;"));
-        if (p)
-            m_server->setText(QStringLiteral("%1 %2 · %3").arg(flagHtml(p->countryCode),
-                                                               displayCountry(*p).toHtmlEscaped(), p->host));
+        if (const VpnProfile *p = profile(m_activeUuid))
+            m_server->setText(QStringLiteral("%1 · %2").arg(where, p->host.toHtmlEscaped()));
+        else
+            m_server->setText(where);
         if (!m_since.isValid())
             m_since.start();
         m_timer->show();
@@ -389,10 +644,10 @@ void MainWindow::setUiState(UiState s)
         if (s == UiState::Connected) {
             m_error->hide();
             m_pendingUuid.clear();
-            m_store.setValue("lastUuid", m_activeUuid);
+            m_store.setValue("lastTarget", m_currentTarget.key());
+            m_nm->refreshProfiles(); // current server name for the status line
             fetchPublicIp();
-            if (p)
-                notify(tr("VPN connecté"), tr("%1 · %2").arg(displayCountry(*p), p->host));
+            notify(tr("VPN connecté"), describe(m_currentTarget, false));
         } else if (s == UiState::Disconnected) {
             fetchPublicIp();
             if (old == UiState::Connected)
@@ -412,88 +667,22 @@ void MainWindow::setUiState(UiState s)
     refreshRowBadges();
 }
 
-void MainWindow::rebuildList()
+Target MainWindow::defaultTarget() const
 {
-    const QString selected = m_list->currentItem()
-        ? m_list->currentItem()->data(kUuidRole).toString() : QString();
-    m_list->clear();
-
-    QList<VpnProfile> sorted = m_profiles;
-    std::sort(sorted.begin(), sorted.end(), [this](const VpnProfile &a, const VpnProfile &b) {
-        const bool fa = m_favorites.contains(a.uuid), fb = m_favorites.contains(b.uuid);
-        if (fa != fb)
-            return fa;
-        const int c = QString::localeAwareCompare(displayCountry(a), displayCountry(b));
-        return c != 0 ? c < 0 : a.host < b.host;
-    });
-
-    for (const auto &p : sorted) {
-        auto *item = new QListWidgetItem(m_list);
-        item->setData(kUuidRole, p.uuid);
-        item->setData(kSortRole, QStringLiteral("%1 %2 %3 %4")
-                                     .arg(displayCountry(p), p.countryCode, p.host, p.name).toLower());
-        QWidget *row = buildRow(p);
-        item->setSizeHint(row->sizeHint());
-        m_list->setItemWidget(item, row);
-        if (p.uuid == selected)
-            m_list->setCurrentItem(item);
+    if (m_list->currentItem()) {
+        const Target t = Target::fromKey(m_list->currentItem()->data(kKeyRole).toString());
+        if (t.isValid())
+            return t;
     }
-    m_listStack->setCurrentIndex(m_profiles.isEmpty() ? 1 : 0);
-    applyFilter();
-    refreshRowBadges();
-    setUiState(m_state);
-}
-
-void MainWindow::refreshRowBadges()
-{
-    for (int i = 0; i < m_list->count(); ++i) {
-        QListWidgetItem *it = m_list->item(i);
-        QWidget *row = m_list->itemWidget(it);
-        if (!row)
-            continue;
-        auto *badge = row->findChild<QLabel *>(QStringLiteral("badge"));
-        if (!badge)
-            continue;
-        const QString uuid = it->data(kUuidRole).toString();
-        if (uuid == m_activeUuid && m_state == UiState::Connected)
-            badge->setText(tr("● Connecté"));
-        else if ((uuid == m_activeUuid || uuid == m_pendingUuid) && m_state == UiState::Connecting)
-            badge->setText(tr("…"));
-        else
-            badge->clear();
-    }
-}
-
-void MainWindow::applyFilter()
-{
-    const QString q = m_search->text().trimmed().toLower();
-    for (int i = 0; i < m_list->count(); ++i) {
-        QListWidgetItem *it = m_list->item(i);
-        it->setHidden(!q.isEmpty() && !it->data(kSortRole).toString().contains(q));
-    }
-}
-
-const VpnProfile *MainWindow::profile(const QString &uuid) const
-{
-    if (uuid.isEmpty())
-        return nullptr;
-    for (const auto &p : m_profiles)
-        if (p.uuid == uuid)
-            return &p;
-    return nullptr;
-}
-
-QString MainWindow::defaultTarget() const
-{
-    if (m_list->currentItem())
-        return m_list->currentItem()->data(kUuidRole).toString();
-    const QString last = m_store.value("lastUuid").toString();
-    if (profile(last))
+    const Target last = Target::fromKey(m_store.value("lastTarget").toString());
+    if (last.isValid())
         return last;
     for (const QString &f : m_favorites)
-        if (profile(f))
-            return f;
-    return m_profiles.isEmpty() ? QString() : m_profiles.first().uuid;
+        if (Target::fromKey(f).isValid())
+            return Target::fromKey(f);
+    if (m_currentTarget.isValid())
+        return m_currentTarget;
+    return Target{QStringLiteral("FR"), QString()};
 }
 
 // ---------------------------------------------------------------- actions
@@ -504,39 +693,85 @@ void MainWindow::togglePower()
         disconnectActive();
         return;
     }
-    const QString target = defaultTarget();
-    if (target.isEmpty()) {
+    if (!baseProfile()) {
         importProfile();
         return;
     }
-    connectTo(target);
+    connectTo(defaultTarget());
 }
 
-void MainWindow::connectTo(const QString &uuid)
+void MainWindow::resolveHost(const Target &t,
+                             std::function<void(const QString &host, const QString &err)> done)
 {
-    if (!profile(uuid))
-        return;
-    if (!m_activeUuid.isEmpty() && m_activeUuid != uuid && m_state != UiState::Disconnected) {
-        disconnectActive([this, uuid] { connectTo(uuid); });
+    if (t.isCountry()) {
+        const QString host = countryHost(m_prefix, t.countryCode);
+        done(host, host.isEmpty() ? tr("Pays invalide.") : QString());
         return;
     }
-    if (m_activeUuid == uuid && m_state != UiState::Disconnected)
-        return;
+    m_catalog->servers(t.countryCode, t.city, [done](const QList<CliRow> &rows, const QString &err) {
+        const CliRow *best = bestRow(rows);
+        if (!best) {
+            done(QString(), err.isEmpty() ? tr("Aucun serveur disponible.") : err);
+            return;
+        }
+        done(serverHost(best->instance), QString());
+    });
+}
 
+void MainWindow::connectTo(const Target &t)
+{
+    const VpnProfile *base = baseProfile();
+    if (!t.isValid())
+        return;
+    if (!base) {
+        importProfile();
+        return;
+    }
+    if (m_state != UiState::Disconnected) {
+        if (t == m_currentTarget)
+            return;
+        disconnectActive([this, t] { connectTo(t); });
+        return;
+    }
+
+    const QString uuid = base->uuid;
+    const int port = base->port;
     m_error->hide();
     m_pendingUuid = uuid;
     m_activeUuid = uuid;
+    m_currentTarget = t;
     setUiState(UiState::Connecting);
-    m_nm->activate(uuid, [this, uuid](bool ok, const QString &msg) {
-        if (!ok) {
-            if (m_pendingUuid == uuid)
-                m_pendingUuid.clear();
-            if (m_activeUuid == uuid)
-                m_activeUuid.clear();
-            setUiState(UiState::Disconnected);
-            showError(msg);
-        }
+
+    auto fail = [this, uuid](const QString &msg) {
+        if (m_pendingUuid == uuid)
+            m_pendingUuid.clear();
+        if (m_activeUuid == uuid)
+            m_activeUuid.clear();
+        setUiState(UiState::Disconnected);
+        showError(msg);
         m_nm->pollActive();
+    };
+
+    resolveHost(t, [this, t, uuid, port, fail](const QString &host, const QString &err) {
+        if (m_pendingUuid != uuid || !(m_currentTarget == t))
+            return; // cancelled meanwhile
+        if (host.isEmpty()) {
+            fail(err);
+            return;
+        }
+        m_nm->setRemote(uuid, host, port, [this, t, uuid, fail](bool ok, const QString &msg) {
+            if (!ok) {
+                fail(msg);
+                return;
+            }
+            m_store.setValue("currentTarget", t.key());
+            m_nm->activate(uuid, [this, uuid, fail](bool ok2, const QString &msg2) {
+                if (!ok2 && m_pendingUuid == uuid)
+                    fail(msg2);
+                else
+                    m_nm->pollActive();
+            });
+        });
     });
 }
 
@@ -576,6 +811,7 @@ void MainWindow::importProfile()
             return;
         }
         const QString uuid = msg;
+        m_store.setValue("baseUuid", uuid);
         notify(tr("Profil importé"), tr("Saisissez maintenant vos identifiants VPN."));
         m_nm->refreshProfiles();
         editCredentials({uuid});
@@ -645,40 +881,20 @@ void MainWindow::showAbout()
            "<p>Licence MIT.</p>").arg(QApplication::applicationVersion()));
 }
 
-void MainWindow::deleteProfile(const QString &uuid)
+void MainWindow::toggleFavorite(const Target &t)
 {
-    const VpnProfile *p = profile(uuid);
-    if (!p)
-        return;
-    const auto answer = QMessageBox::question(
-        this, tr("Supprimer le profil"),
-        tr("Supprimer « %1 » de NetworkManager ?\nVous pourrez le réimporter plus tard.")
-            .arg(p->name));
-    if (answer != QMessageBox::Yes)
-        return;
-    auto doRemove = [this, uuid] {
-        m_nm->remove(uuid, [this, uuid](bool ok, const QString &msg) {
-            if (!ok)
-                showError(msg);
-            m_favorites.removeAll(uuid);
-            m_store.setValue("favorites", m_favorites);
-            m_nm->refreshProfiles();
-        });
-    };
-    if (uuid == m_activeUuid && m_state != UiState::Disconnected)
-        disconnectActive(doRemove);
+    const QString key = t.key();
+    if (m_favorites.contains(key))
+        m_favorites.removeAll(key);
     else
-        doRemove();
-}
-
-void MainWindow::toggleFavorite(const QString &uuid)
-{
-    if (m_favorites.contains(uuid))
-        m_favorites.removeAll(uuid);
-    else
-        m_favorites << uuid;
+        m_favorites << key;
     m_store.setValue("favorites", m_favorites);
-    QTimer::singleShot(0, this, &MainWindow::rebuildList);
+    QTimer::singleShot(0, this, [this] {
+        if (m_viewCountry.isEmpty())
+            fillCountries();
+        else
+            fillCities(m_viewCountry, m_catalog->cachedCities(m_viewCountry));
+    });
 }
 
 void MainWindow::showRowMenu(const QPoint &pos)
@@ -686,19 +902,19 @@ void MainWindow::showRowMenu(const QPoint &pos)
     QListWidgetItem *it = m_list->itemAt(pos);
     if (!it)
         return;
-    const QString uuid = it->data(kUuidRole).toString();
+    const Target t = Target::fromKey(it->data(kKeyRole).toString());
+    if (!t.isValid())
+        return;
     QMenu menu(this);
-    const bool isActive = uuid == m_activeUuid && m_state != UiState::Disconnected;
+    const bool isActive = t == m_currentTarget && m_state != UiState::Disconnected;
     if (isActive)
         menu.addAction(tr("Se déconnecter"), this, [this] { disconnectActive(); });
     else
-        menu.addAction(tr("Se connecter"), this, [this, uuid] { connectTo(uuid); });
-    menu.addAction(m_favorites.contains(uuid) ? tr("Retirer des favoris") : tr("Ajouter aux favoris"),
-                   this, [this, uuid] { toggleFavorite(uuid); });
-    menu.addAction(tr("Identifiants de ce profil…"), this, [this, uuid] { editCredentials({uuid}); });
-    menu.addSeparator();
-    QAction *del = menu.addAction(tr("Supprimer le profil…"), this, [this, uuid] { deleteProfile(uuid); });
-    del->setEnabled(true);
+        menu.addAction(tr("Se connecter"), this, [this, t] { connectTo(t); });
+    if (t.isCountry() && m_viewCountry.isEmpty() && m_catalog->citiesAvailable())
+        menu.addAction(tr("Choisir une ville…"), this, [this, t] { showCities(t.countryCode); });
+    menu.addAction(m_favorites.contains(t.key()) ? tr("Retirer des favoris") : tr("Ajouter aux favoris"),
+                   this, [this, t] { toggleFavorite(t); });
     menu.exec(m_list->viewport()->mapToGlobal(pos));
 }
 

@@ -32,7 +32,11 @@ int main(int argc, char *argv[])
     parser.process(app);
 
     // Single instance: a second launch just brings the first window up.
-    const QString serverName = QStringLiteral("ghostlink-%1").arg(getuid());
+    // (Skipped by the screenshot aid so it can run next to a real instance.)
+    const QString shot = qEnvironmentVariable("GHOSTLINK_SCREENSHOT");
+    const QString serverName = shot.isEmpty()
+        ? QStringLiteral("ghostlink-%1").arg(getuid())
+        : QStringLiteral("ghostlink-shot-%1").arg(getuid());
     {
         QLocalSocket probe;
         probe.connectToServer(serverName);
@@ -81,9 +85,11 @@ int main(int argc, char *argv[])
 
     // Development aid: GHOSTLINK_SCREENSHOT=/path/shot.png saves the window
     // after it has loaded its profiles, then quits.
-    const QString shot = qEnvironmentVariable("GHOSTLINK_SCREENSHOT");
     if (!shot.isEmpty()) {
-        QTimer::singleShot(4000, &w, [&w, shot] {
+        const QString view = qEnvironmentVariable("GHOSTLINK_SCREENSHOT_CITIES");
+        if (!view.isEmpty())
+            QTimer::singleShot(1500, &w, [&w, view] { w.openCities(view); });
+        QTimer::singleShot(view.isEmpty() ? 4000 : 12000, &w, [&w, shot] {
             w.grab().save(shot);
             QCoreApplication::exit(0);
         });

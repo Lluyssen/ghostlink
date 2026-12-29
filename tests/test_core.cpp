@@ -1,4 +1,5 @@
 #include "core/Countries.h"
+#include "core/Locations.h"
 #include "core/NmParse.h"
 #include "core/Ovpn.h"
 
@@ -101,6 +102,56 @@ private slots:
     {
         QFETCH(QString, cfg);
         QVERIFY(!sanitizeOvpn(cfg).ok);
+    }
+
+    void locations()
+    {
+        QCOMPARE(hostPrefix("87-1-fr.cg-dialup.net"), QString("87-1"));
+        QCOMPARE(hostPrefix("paris-s404-i01.cg-dialup.net"), QString());
+        QCOMPARE(countryHost("87-1", "DE"), QString("87-1-de.cg-dialup.net"));
+        QCOMPARE(countryHost("", "DE"), QString());
+        QCOMPARE(serverHost("paris-s404-i01"), QString("paris-s404-i01.cg-dialup.net"));
+        QCOMPARE(serverHost("bad name"), QString());
+        QCOMPARE(serverHost("x;y"), QString());
+        QCOMPARE(cityFromServer("paris-s404-i01.cg-dialup.net"), QString("Paris"));
+        QCOMPARE(cityFromServer("new-york-s12-i03"), QString("New York"));
+        QCOMPARE(cityFromServer("87-1-fr.cg-dialup.net"), QString());
+
+        const Target t = Target::fromKey("fr/New York");
+        QCOMPARE(t.countryCode, QString("FR"));
+        QCOMPARE(t.city, QString("New York"));
+        QCOMPARE(t.key(), QString("FR/New York"));
+        QVERIFY(Target::fromKey("DE").isCountry());
+        QVERIFY(!Target::fromKey("").isValid());
+        QVERIFY(knownCountryCodes().contains("FR"));
+        QVERIFY(!knownCountryCodes().contains("UK"));
+    }
+
+    void cliTables()
+    {
+        const QString cities =
+            "\x1b[32m+-----+------------+----------+------+\x1b[0m\n"
+            "| No. |    City    | Instance | Load |\n"
+            "+-----+------------+----------+------+\n"
+            "|  1  | Marseille  |    52    | 29%  |\n"
+            "|  2  |   Paris    |   354    | 30%  |\n"
+            "|  3  |  New York  |    9     |  4%  |\n"
+            "+-----+------------+----------+------+\n";
+        const auto rows = parseCliTable(cities);
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(rows[1].city, QString("Paris"));
+        QCOMPARE(rows[1].instance, QString("354"));
+        QCOMPARE(rows[1].load, 30);
+        QCOMPARE(bestRow(rows)->city, QString("New York"));
+        QVERIFY(bestRow({}) == nullptr);
+        QVERIFY(parseCliTable("No VPN connections found.").isEmpty());
+    }
+
+    void remotePort()
+    {
+        QCOMPARE(remotePortFromVpnData("ca = x, remote = h.cg-dialup.net\\:443, dev = tun"), 443);
+        QCOMPARE(remotePortFromVpnData("remote = h.cg-dialup.net:1194"), 1194);
+        QCOMPARE(remotePortFromVpnData("dev = tun"), 443);
     }
 
     void archiveEntries()
