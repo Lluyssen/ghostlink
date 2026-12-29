@@ -1,33 +1,23 @@
 # GhostLink
 
-Interface graphique Linux (C++ / Qt 6) pour se connecter à **CyberGhost VPN** avec les profils
-OpenVPN de configuration manuelle, via NetworkManager.
+Interface graphique pour se connecter à CyberGhost VPN sous Linux, avec choix du pays et de la ville.
 
-> **Client non officiel.** GhostLink n'est ni affilié à CyberGhost S.A., ni approuvé par elle.
-> « CyberGhost » est une marque de son propriétaire. Le projet utilise uniquement les profils
-> OpenVPN que vous téléchargez vous-même dans votre espace client.
+GhostLink pilote NetworkManager : la connexion passe par OpenVPN, comme une connexion VPN normale d'Ubuntu.
 
-## Pourquoi
+> Client non officiel, non affilié à CyberGhost. Il faut un abonnement CyberGhost actif.
 
-L'outil en ligne de commande officiel (`cyberghostvpn` 1.4.1) n'est validé que pour
-Ubuntu 20.04 et 22.04. Sur Ubuntu 24.04, il s'arrête sans message après
-« Downloading configuration ... ». GhostLink contourne le problème : il confie la connexion à
-NetworkManager, qui gère déjà OpenVPN très bien, et ajoute une interface simple par-dessus.
+---
 
-## Fonctions
+## Utilisation et installation
 
-- Gros bouton de connexion avec état animé (non protégé / connexion / protégé) et chronomètre.
-- IP publique et localisation affichées (via ipinfo.io).
-- **Tous les pays CyberGhost** à partir d'un seul profil importé (pays vérifiés par DNS).
-- **Choix de la ville** (flèche « › ») avec charge et nombre de serveurs ; GhostLink prend le
-  serveur le moins chargé. Nécessite l'outil officiel `cyberghostvpn` installé et configuré
-  (il liste les villes sans droits root).
-- Recherche, favoris (pays et villes) et menu clic droit.
-- Import en un clic du `.zip` (ou `.ovpn`) téléchargé sur CyberGhost.
-- **Protection anti-fuite IPv6** : l'IPv6 est routé vers un trou noir tant que le VPN est actif.
-- Icône dans la barre système, notifications, connexion automatique au lancement, instance unique.
+### Prérequis
 
-## Installation (Ubuntu 22.04 / 24.04, Debian, Mint…)
+- Ubuntu 22.04 / 24.04 (ou une distribution avec NetworkManager)
+- Les paquets : `qt6-base-dev`, `cmake`, `build-essential`, `unzip`, `network-manager-openvpn`
+
+`install.sh` propose de les installer s'ils manquent.
+
+### Installation
 
 ```bash
 git clone https://github.com/Lluyssen/ghostlink.git
@@ -35,74 +25,109 @@ cd ghostlink
 ./install.sh
 ```
 
-Le script vérifie les dépendances (`qt6-base-dev`, `cmake`, `build-essential`, `unzip`,
-`network-manager-openvpn`) et propose de les installer avec `apt`. Il compile, lance les tests,
-puis installe GhostLink dans `~/.local` (aucun droit root nécessaire). Pour une installation
-système : `PREFIX=/usr/local ./install.sh`.
+L'application est installée dans `~/.local`, sans droits root.
 
-Sur d'autres distributions, installez Qt 6 (Widgets, Network), CMake, un compilateur C++17, unzip
-et le plugin OpenVPN de NetworkManager, puis lancez `./install.sh`.
+Ensuite, ouvrez le menu des applications et tapez **CyberGhost**, **GhostLink** ou **VPN** : GhostLink apparaît et se lance sans terminal.
 
-## Utilisation
+Pour désinstaller :
 
-1. Dans votre espace CyberGhost, créez un appareil en **configuration manuelle**, choisissez
-   **OpenVPN**, un pays et le protocole UDP, puis téléchargez le `.zip`.
-2. Dans GhostLink : **+ Importer**, puis choisissez le `.zip`.
-3. Saisissez le **nom d'utilisateur et le mot de passe affichés sur cette même page**.
-   Attention : ce ne sont **pas** l'e-mail et le mot de passe de votre compte.
-4. Cliquez sur le gros bouton.
+```bash
+./uninstall.sh          # garde vos réglages
+./uninstall.sh --purge  # supprime aussi réglages et profils
+```
 
-Un seul profil suffit : double-cliquez sur un pays pour vous y connecter, ou ouvrez ses villes
-avec « › ». Les certificats et identifiants restent les mêmes, GhostLink change seulement le
-serveur du profil. Les profils déjà présents dans NetworkManager vers un serveur
-`*.cg-dialup.net` sont détectés automatiquement.
+### Premier lancement
 
-## Sécurité
+1. Sur le site CyberGhost, ouvrez votre compte, puis la configuration manuelle d'un appareil (**Configure device**).
+2. Choisissez **OpenVPN**, protocole **UDP**, n'importe quel pays, et téléchargez le `.zip`.
+3. Notez le **Username** et le **Password** affichés sur cette page. Ce ne sont pas l'e-mail et le mot de passe du compte.
+4. Dans GhostLink, cliquez sur **Importer un profil**, puis choisissez le `.zip`.
+5. Entrez le Username et le Password de l'appareil.
 
-- Avant import, chaque profil est contrôlé : toute directive capable d'exécuter un programme
-  (`up`, `down`, `plugin`, `tls-verify`…) entraîne un refus, les lignes `script-security` sont
-  retirées, et les chemins de certificats doivent être de simples noms de fichiers. Les archives
-  contenant des chemins (`../`, dossiers) ou des fichiers inattendus sont refusées.
-- Les copies des certificats sont rangées dans `~/.local/share/ghostlink/profiles/`, lisibles par
-  vous seul (droits 600).
-- Le mot de passe VPN est stocké par NetworkManager (`/etc/NetworkManager/system-connections`,
-  lisible par root uniquement). Au moment de l'enregistrement, il est passé brièvement en argument
-  à `nmcli`.
-- GhostLink ne fournit pas de « kill switch » complet : si le tunnel tombe, le trafic IPv4
-  repasse par votre connexion normale.
+Un seul profil suffit : tous les pays et toutes les villes deviennent accessibles.
 
-## Développement
+### Au quotidien
+
+| Action | Comment |
+|---|---|
+| Se connecter / se déconnecter | Gros bouton rond |
+| Choisir un pays | Double-clic sur le pays |
+| Choisir une ville | Flèche **›** à droite du pays, puis double-clic sur la ville |
+| Favoris | Étoile **★**, puis filtre **★ Favoris** |
+| Identifiants, paramètres | Menu **⋮** en haut à droite |
+
+La carte du haut affiche l'état, l'adresse IP publique, la localisation et la durée de connexion.
+
+Paramètres disponibles :
+
+- **Protection IPv6** : bloque l'IPv6 pendant la connexion, pour éviter qu'il sorte hors du VPN.
+- **Connexion au démarrage**.
+- **Rester dans la barre système** à la fermeture de la fenêtre.
+- **Notifications**.
+
+### Limites
+
+- Pas de « kill switch » : si le tunnel tombe, le trafic IPv4 repasse par la connexion normale.
+- La liste des villes vient de l'outil officiel `cyberghostvpn`. Sans lui, seul le choix par pays est disponible.
+- Sous GNOME, l'icône de barre système demande l'extension AppIndicator.
+
+---
+
+## Le code
+
+C++17, Qt 6 (Widgets, Network), CMake.
+
+### Organisation
+
+```
+src/
+├── main.cpp               lancement, instance unique, thème
+├── core/                  logique pure, sans interface, testée
+│   ├── Countries          codes pays, noms, drapeaux
+│   ├── Locations          pays / ville, noms des serveurs CyberGhost
+│   ├── NmParse            lecture de la sortie de nmcli
+│   └── Ovpn               vérification des profils OpenVPN importés
+├── services/              accès au système
+│   ├── NmController       commandes nmcli (import, connexion, réglages)
+│   ├── CgCatalog          liste des villes et serveurs via cyberghostvpn
+│   └── PublicIpService    IP publique et localisation
+├── app/                   état de l'application
+│   ├── Settings           préférences et favoris enregistrés
+│   └── ConnectionManager  état du VPN, choix du serveur, connexion
+└── ui/                    interface
+    ├── MainWindow         assemble les éléments
+    ├── StatusCard         bouton, état, IP, durée
+    ├── LocationList       liste pays / villes, recherche, favoris
+    ├── LocationRow        une ligne de la liste
+    ├── PowerButton        bouton rond animé
+    ├── TrayController     barre système et notifications
+    ├── CredentialsDialog, SettingsDialog, DialogParts
+    └── Theme, AppIcon, Html   couleurs, icône, petits utilitaires
+tests/test_core.cpp        tests unitaires de core/
+data/                      lanceur (.desktop) et icône
+```
+
+Les dépendances vont dans un seul sens : `ui` → `app` → `services` → `core`.
+
+### Fonctionnement
+
+- **Import** : le `.zip` est vérifié (fichiers attendus, aucun script ni plugin OpenVPN), copié dans `~/.local/share/ghostlink/profiles/` en droits 600, puis importé dans NetworkManager.
+- **Changement de lieu** : les certificats sont les mêmes pour tous les serveurs. GhostLink change seulement l'adresse du serveur dans le profil, puis active la connexion.
+  - pays : `87-1-<code>.cg-dialup.net`
+  - ville : serveur le moins chargé, donné par `cyberghostvpn --country-code <code> --city <ville>`
+- **Suivi** : l'état de la connexion est relu toutes les 2 secondes avec `nmcli`.
+
+### Compiler et tester
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
-cmake --build build -j
+cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
 ./build/ghostlink
 ```
 
-Capture de la fenêtre pour vérifier le rendu (se lance à côté d'une instance ouverte) :
+Capture de la fenêtre sans interaction :
 
 ```bash
-GHOSTLINK_SCREENSHOT=/tmp/shot.png ./build/ghostlink
-GHOSTLINK_SCREENSHOT=/tmp/villes.png GHOSTLINK_SCREENSHOT_CITIES=FR ./build/ghostlink
+GHOSTLINK_SCREENSHOT=capture.png ./build/ghostlink
 ```
-
-Organisation :
-
-| Dossier | Contenu |
-|---|---|
-| `src/core/` | Logique sans interface : analyse `nmcli`, validation des profils, pays (testée) |
-| `src/ui/` | Fenêtre Qt, bouton animé, dialogues, pilotage asynchrone de `nmcli` |
-| `tests/` | Tests unitaires Qt Test |
-| `data/` | Icône et lanceur `.desktop` |
-
-## Désinstallation
-
-```bash
-./uninstall.sh          # retire le programme
-./uninstall.sh --purge  # retire aussi les réglages et les copies des profils
-```
-
-## Licence
-
-MIT — voir [LICENSE](LICENSE).

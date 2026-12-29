@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QColor>
-#include <QIcon>
 #include <QString>
 
 // GhostLink's own palette: deep navy with a teal accent.
@@ -19,9 +18,5 @@ inline const QColor kOk{0x10, 0xb9, 0x81};
 inline const QColor kDanger{0xf4, 0x3f, 0x5e};
 
 QString styleSheet();
-
-// Application / tray icon drawn at run time (no image plugin needed).
-// `connected` switches the badge colour for the tray.
-QIcon appIcon(bool connected = false);
 
 } // namespace ghostlink::theme

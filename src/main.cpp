@@ -1,3 +1,4 @@
+#include "ui/AppIcon.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
@@ -7,6 +8,7 @@
 #include <QLocalSocket>
 #include <QPalette>
 #include <QStyleFactory>
+#include <QSystemTrayIcon>
 #include <QTimer>
 
 #include <unistd.h>
@@ -67,7 +69,7 @@ int main(int argc, char *argv[])
     pal.setColor(QPalette::PlaceholderText, theme::kMuted);
     app.setPalette(pal);
     app.setStyleSheet(theme::styleSheet());
-    app.setWindowIcon(theme::appIcon());
+    app.setWindowIcon(appIcon());
     app.setQuitOnLastWindowClosed(false);
 
     MainWindow w;

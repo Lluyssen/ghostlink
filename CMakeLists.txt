@@ -12,7 +12,7 @@ find_package(Qt6 6.2 REQUIRED COMPONENTS Core Gui Widgets Network)
 find_package(Qt6 QUIET COMPONENTS Test)
 set(CMAKE_AUTOMOC ON)
 
-# Pure logic (parsing, profile validation) — no GUI, unit tested.
+# Pure logic (parsing, profile validation, locations) — no GUI, unit tested.
 add_library(ghostlink_core STATIC
     src/core/Countries.cpp
     src/core/Locations.cpp
@@ -24,12 +24,26 @@ target_link_libraries(ghostlink_core PUBLIC Qt6::Core)
 
 add_executable(ghostlink
     src/main.cpp
-    src/ui/CgCatalog.cpp
-    src/ui/Dialogs.cpp
+    # application state
+    src/app/ConnectionManager.cpp
+    src/app/Settings.cpp
+    # system services (nmcli, cyberghostvpn, public IP)
+    src/services/CgCatalog.cpp
+    src/services/NmController.cpp
+    src/services/PublicIpService.cpp
+    # widgets
+    src/ui/AppIcon.cpp
+    src/ui/CredentialsDialog.cpp
+    src/ui/DialogParts.cpp
+    src/ui/Html.cpp
+    src/ui/LocationList.cpp
+    src/ui/LocationRow.cpp
     src/ui/MainWindow.cpp
-    src/ui/NmController.cpp
     src/ui/PowerButton.cpp
+    src/ui/SettingsDialog.cpp
+    src/ui/StatusCard.cpp
     src/ui/Theme.cpp
+    src/ui/TrayController.cpp
 )
 target_compile_definitions(ghostlink PRIVATE GHOSTLINK_VERSION="${PROJECT_VERSION}")
 target_link_libraries(ghostlink PRIVATE ghostlink_core Qt6::Widgets Qt6::Network)
@@ -40,7 +54,12 @@ endif()
 
 include(GNUInstallDirs)
 install(TARGETS ghostlink RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES data/io.github.lluyssen.GhostLink.desktop
+# The launcher points at the installed binary by its full path, so it works
+# even when the install folder is not in the desktop session's PATH.
+set(GHOSTLINK_EXEC "${CMAKE_INSTALL_FULL_BINDIR}/ghostlink")
+configure_file(data/io.github.lluyssen.GhostLink.desktop.in
+               ${CMAKE_CURRENT_BINARY_DIR}/io.github.lluyssen.GhostLink.desktop @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.lluyssen.GhostLink.desktop
         DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES data/ghostlink.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)

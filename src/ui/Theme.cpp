@@ -1,8 +1,5 @@
 #include "Theme.h"
 
-#include <QPainter>
-#include <QPainterPath>
-#include <QPixmap>
 
 namespace ghostlink::theme {
 
@@ -16,6 +13,9 @@ QLabel#brand { font-size: 15pt; font-weight: 800; letter-spacing: 0.5px; }
 QLabel#title { font-size: 14pt; font-weight: 700; }
 QLabel#section { font-size: 12.5pt; font-weight: 700; }
 QLabel#status { font-size: 18pt; font-weight: 800; letter-spacing: 0.3px; }
+QLabel#status[tone="danger"] { color: #f43f5e; }
+QLabel#status[tone="busy"] { color: #f59e0b; }
+QLabel#status[tone="ok"] { color: #10b981; }
 QLabel#muted, QLabel#hint { color: #94a3b8; }
 QLabel#hint { font-size: 9pt; }
 QLabel#pill {
@@ -94,42 +94,6 @@ QCheckBox::indicator:checked { background: #2dd4bf; border-color: #2dd4bf; }
 QDialog { background: #0b1220; }
 QToolTip { background: #111a2e; color: #e2e8f0; border: 1px solid #22314f; padding: 4px; }
 )");
-}
-
-QIcon appIcon(bool connected)
-{
-    QIcon icon;
-    for (int size : {16, 22, 24, 32, 48, 64, 128, 256}) {
-        QPixmap pm(size, size);
-        pm.fill(Qt::transparent);
-        QPainter p(&pm);
-        p.setRenderHint(QPainter::Antialiasing);
-        const qreal s = size;
-
-        // Rounded hexagon-like shield
-        QPainterPath shield;
-        shield.moveTo(s * 0.50, s * 0.06);
-        shield.lineTo(s * 0.88, s * 0.22);
-        shield.cubicTo(s * 0.88, s * 0.62, s * 0.70, s * 0.84, s * 0.50, s * 0.95);
-        shield.cubicTo(s * 0.30, s * 0.84, s * 0.12, s * 0.62, s * 0.12, s * 0.22);
-        shield.closeSubpath();
-        QLinearGradient g(0, 0, s, s);
-        g.setColorAt(0, QColor(0x1b, 0x27, 0x42));
-        g.setColorAt(1, kBackground);
-        p.setBrush(g);
-        p.setPen(QPen(connected ? kOk : kAccent, qMax(1.0, s * 0.05)));
-        p.drawPath(shield);
-
-        // Two interlocked links
-        QPen link(connected ? kOk : kAccent, qMax(1.2, s * 0.075), Qt::SolidLine, Qt::RoundCap);
-        p.setPen(link);
-        p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(QRectF(s * 0.27, s * 0.36, s * 0.28, s * 0.20), s * 0.10, s * 0.10);
-        p.drawRoundedRect(QRectF(s * 0.45, s * 0.46, s * 0.28, s * 0.20), s * 0.10, s * 0.10);
-        p.end();
-        icon.addPixmap(pm);
-    }
-    return icon;
 }
 
 } // namespace ghostlink::theme
