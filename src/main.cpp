@@ -1,3 +1,4 @@
+#include "app/Autostart.h"
 #include "ui/AppIcon.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
@@ -8,7 +9,6 @@
 #include <QLocalSocket>
 #include <QPalette>
 #include <QStyleFactory>
-#include <QSystemTrayIcon>
 #include <QTimer>
 
 #include <unistd.h>
@@ -30,8 +30,21 @@ int main(int argc, char *argv[])
     parser.addVersionOption();
     QCommandLineOption hidden(QStringLiteral("hidden"),
                               QStringLiteral("Démarrer réduit dans la barre système."));
-    parser.addOption(hidden);
+    QCommandLineOption enableAutostart(QStringLiteral("enable-autostart"),
+                                       QStringLiteral("Afficher l'icône à chaque ouverture de session, puis quitter."));
+    QCommandLineOption disableAutostart(QStringLiteral("disable-autostart"),
+                                        QStringLiteral("Ne plus démarrer à l'ouverture de session, puis quitter."));
+    parser.addOptions({hidden, enableAutostart, disableAutostart});
     parser.process(app);
+
+    if (parser.isSet(enableAutostart) || parser.isSet(disableAutostart)) {
+        const bool on = parser.isSet(enableAutostart);
+        if (!autostart::setEnabled(on))
+            return 1;
+        qInfo("%s", qPrintable(on ? QStringLiteral("Démarrage automatique activé : ") + autostart::entryPath()
+                                  : QStringLiteral("Démarrage automatique désactivé.")));
+        return 0;
+    }
 
     // Single instance: a second launch just brings the first window up.
     // (Skipped by the screenshot aid so it can run next to a real instance.)
@@ -82,7 +95,9 @@ int main(int argc, char *argv[])
         }
     });
 
-    if (!parser.isSet(hidden) || !QSystemTrayIcon::isSystemTrayAvailable())
+    // With --hidden the window stays closed; it opens anyway if no tray
+    // appears (see TrayController::unavailable).
+    if (!parser.isSet(hidden))
         w.show();
 
     // Development aid: GHOSTLINK_SCREENSHOT=/path/shot.png saves the window

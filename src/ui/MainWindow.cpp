@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include "AppIcon.h"
+#include "app/Autostart.h"
 #include "CredentialsDialog.h"
 #include "Html.h"
 #include "LocationList.h"
@@ -146,6 +147,10 @@ void MainWindow::wire()
 
     connect(m_tray, &TrayController::toggleRequested, this, &MainWindow::togglePower);
     connect(m_tray, &TrayController::quitRequested, this, &MainWindow::quitApp);
+    connect(m_tray, &TrayController::unavailable, this, [this] {
+        if (!isVisible())
+            show(); // started hidden but there is no tray to reach it from
+    });
 }
 
 // ---------------------------------------------------------------- state
@@ -269,6 +274,7 @@ void MainWindow::editCredentials(const QStringList &uuids)
 
 void MainWindow::openSettings()
 {
+    m_prefs.startAtLogin = autostart::isEnabled();
     SettingsDialog dlg(m_prefs, m_tray->isAvailable(), this);
     if (dlg.exec() != QDialog::Accepted)
         return;
@@ -277,6 +283,8 @@ void MainWindow::openSettings()
     m_prefs = p;
     m_settings.setPreferences(p);
     m_tray->setNotificationsEnabled(p.notifications);
+    if (!autostart::setEnabled(p.startAtLogin))
+        showError(tr("Impossible d'écrire %1").arg(autostart::entryPath()));
     if (!ipv6Changed || !m_conn->hasProfile())
         return;
     m_nm->setIpv6Protection(m_conn->profileUuids(), p.ipv6Protection, [this](bool ok, const QString &msg) {

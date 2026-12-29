@@ -20,6 +20,7 @@ private:
     QCheckBox *m_start;
     QCheckBox *m_tray;
     QCheckBox *m_notify;
+    QCheckBox *m_login;
 };
 
 } // namespace ghostlink

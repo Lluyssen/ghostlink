@@ -13,6 +13,7 @@ struct Preferences {
     bool connectOnStart = false;
     bool closeToTray = true;
     bool notifications = true;
+    bool startAtLogin = true;   // stored as the XDG autostart entry, not here
 };
 
 // Typed access to everything GhostLink remembers between runs

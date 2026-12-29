@@ -25,6 +25,7 @@ target_link_libraries(ghostlink_core PUBLIC Qt6::Core)
 add_executable(ghostlink
     src/main.cpp
     # application state
+    src/app/Autostart.cpp
     src/app/ConnectionManager.cpp
     src/app/Settings.cpp
     # system services (nmcli, cyberghostvpn, public IP)
