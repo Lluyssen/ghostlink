@@ -17,6 +17,7 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QListWidgetItem;
+class QPushButton;
 class QStackedWidget;
 class QToolButton;
 
@@ -88,7 +89,11 @@ private:
     QLabel *m_status = nullptr;
     QLabel *m_server = nullptr;
     QLabel *m_ip = nullptr;
+    QLabel *m_place = nullptr;
     QLabel *m_timer = nullptr;
+    QPushButton *m_segAll = nullptr;
+    QPushButton *m_segFav = nullptr;
+    bool m_favOnly = false;
     QLabel *m_error = nullptr;
     QToolButton *m_back = nullptr;
     QLabel *m_listTitle = nullptr;

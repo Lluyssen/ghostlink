@@ -18,8 +18,8 @@ public:
     void setState(State s);
     State state() const { return m_state; }
 
-    QSize sizeHint() const override { return {184, 184}; }
-    QSize minimumSizeHint() const override { return {150, 150}; }
+    QSize sizeHint() const override { return {164, 164}; }
+    QSize minimumSizeHint() const override { return {136, 136}; }
 
 protected:
     void paintEvent(QPaintEvent *) override;

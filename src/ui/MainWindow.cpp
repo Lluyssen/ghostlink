@@ -110,12 +110,13 @@ void MainWindow::buildUi()
     // Header: logo + name + menu
     auto *header = new QHBoxLayout;
     auto *logo = new QLabel(central);
-    logo->setPixmap(theme::appIcon().pixmap(30, 30));
-    auto *name = label(QStringLiteral("Ghost"), "title", central);
-    auto *name2 = label(QStringLiteral("Link"), "title", central);
-    name2->setProperty("accent", true);
+    logo->setPixmap(theme::appIcon().pixmap(28, 28));
+    auto *name = label(QStringLiteral("Ghost<span style=\"color:#2dd4bf;\">Link</span>"),
+                       "brand", central);
+    name->setTextFormat(Qt::RichText);
     auto *menuBtn = new QToolButton(central);
-    menuBtn->setText(QStringLiteral("☰"));
+    menuBtn->setObjectName(QStringLiteral("iconButton"));
+    menuBtn->setText(QStringLiteral("⋮"));
     menuBtn->setToolTip(tr("Menu"));
     menuBtn->setPopupMode(QToolButton::InstantPopup);
     auto *menu = new QMenu(menuBtn);
@@ -136,9 +137,8 @@ void MainWindow::buildUi()
     menu->addAction(tr("Quitter"), this, &MainWindow::quitApp);
     menuBtn->setMenu(menu);
     header->addWidget(logo);
-    header->addSpacing(4);
+    header->addSpacing(6);
     header->addWidget(name);
-    header->addWidget(name2);
     header->addStretch();
     header->addWidget(menuBtn);
     root->addLayout(header);
@@ -147,47 +147,77 @@ void MainWindow::buildUi()
     auto *card = new QFrame(central);
     card->setObjectName(QStringLiteral("card"));
     auto *cardLay = new QVBoxLayout(card);
-    cardLay->setContentsMargins(16, 18, 16, 18);
-    cardLay->setSpacing(6);
+    cardLay->setContentsMargins(16, 14, 16, 14);
+    cardLay->setSpacing(8);
     m_power = new PowerButton(card);
     connect(m_power, &QAbstractButton::clicked, this, &MainWindow::togglePower);
     m_status = label(tr("Non protégé"), "status", card);
-    m_server = label(QString(), "muted", card);
+    m_status->setAlignment(Qt::AlignCenter);
+    // Current / next location as a pill under the status
+    m_server = label(QString(), "pill", card);
     m_server->setTextFormat(Qt::RichText);
-    m_ip = label(tr("IP visible : …"), "muted", card);
-    m_timer = label(QStringLiteral("00:00:00"), "timer", card);
-    m_error = label(QString(), "hint", card);
-    m_error->setStyleSheet(QStringLiteral("color:#f43f5e;"));
+    m_server->setAlignment(Qt::AlignCenter);
+
+    // Three small stat tiles: IP, place, duration
+    auto makeTile = [card](const QString &caption, QLabel **value) {
+        auto *tile = new QFrame(card);
+        tile->setObjectName(QStringLiteral("tile"));
+        auto *tl = new QVBoxLayout(tile);
+        tl->setContentsMargins(10, 7, 10, 7);
+        tl->setSpacing(1);
+        tl->addWidget(label(caption.toUpper(), "caption", tile));
+        *value = label(QStringLiteral("—"), "value", tile);
+        (*value)->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        tl->addWidget(*value);
+        return tile;
+    };
+    auto *tiles = new QHBoxLayout;
+    tiles->setSpacing(8);
+    tiles->addWidget(makeTile(tr("Adresse IP"), &m_ip), 3);
+    tiles->addWidget(makeTile(tr("Localisation"), &m_place), 3);
+    tiles->addWidget(makeTile(tr("Durée"), &m_timer), 2);
+
+    m_error = label(QString(), "error", card);
     m_error->setWordWrap(true);
     m_error->hide();
-    for (QLabel *l : {m_status, m_server, m_ip, m_timer, m_error})
-        l->setAlignment(Qt::AlignCenter);
-    m_ip->setTextInteractionFlags(Qt::TextSelectableByMouse);
+
     cardLay->addWidget(m_power, 0, Qt::AlignHCenter);
     cardLay->addWidget(m_status);
-    cardLay->addWidget(m_server);
-    cardLay->addWidget(m_timer);
-    cardLay->addWidget(m_ip);
+    cardLay->addWidget(m_server, 0, Qt::AlignHCenter);
+    cardLay->addSpacing(4);
+    cardLay->addLayout(tiles);
     cardLay->addWidget(m_error);
     root->addWidget(card);
 
-    // Location list header: back button (cities view) + title + import
+    // Location list header: back button (cities view) + title + All/Favourites
     auto *listHeader = new QHBoxLayout;
+    listHeader->setSpacing(6);
     m_back = new QToolButton(central);
+    m_back->setObjectName(QStringLiteral("iconButton"));
     m_back->setText(QStringLiteral("‹"));
     m_back->setToolTip(tr("Retour aux pays"));
-    m_back->setStyleSheet(QStringLiteral("font-size:18pt; padding:0 8px;"));
     m_back->hide();
     connect(m_back, &QToolButton::clicked, this, &MainWindow::showCountries);
-    m_listTitle = label(tr("Pays"), "title", central);
+    m_listTitle = label(tr("Pays"), "section", central);
     m_listTitle->setTextFormat(Qt::RichText);
-    auto *importBtn = new QPushButton(tr("+ Importer"), central);
-    importBtn->setToolTip(tr("Importer un fichier .zip ou .ovpn téléchargé sur CyberGhost"));
-    connect(importBtn, &QPushButton::clicked, this, &MainWindow::importProfile);
+    m_segAll = new QPushButton(tr("Tous"), central);
+    m_segFav = new QPushButton(tr("★ Favoris"), central);
+    for (QPushButton *b : {m_segAll, m_segFav}) {
+        b->setObjectName(QStringLiteral("segment"));
+        b->setCheckable(true);
+        b->setAutoExclusive(true);
+        b->setCursor(Qt::PointingHandCursor);
+    }
+    m_segAll->setChecked(true);
+    connect(m_segFav, &QPushButton::toggled, this, [this](bool on) {
+        m_favOnly = on;
+        applyFilter();
+    });
     listHeader->addWidget(m_back);
     listHeader->addWidget(m_listTitle);
     listHeader->addStretch();
-    listHeader->addWidget(importBtn);
+    listHeader->addWidget(m_segAll);
+    listHeader->addWidget(m_segFav);
     root->addLayout(listHeader);
 
     m_search = new QLineEdit(central);
@@ -277,29 +307,27 @@ QWidget *MainWindow::buildRow(const Target &t, const QString &title, const QStri
     auto *w = new QWidget;
     w->setAttribute(Qt::WA_TranslucentBackground);
     auto *lay = new QHBoxLayout(w);
-    lay->setContentsMargins(10, 8, 6, 8);
-    lay->setSpacing(10);
+    lay->setContentsMargins(12, 9, 8, 9);
+    lay->setSpacing(12);
 
     auto *flag = new QLabel(flagEmoji(t.countryCode), w);
     QFont f(kEmojiFont);
-    f.setPointSize(t.isCountry() ? 18 : 13);
+    f.setPointSize(t.isCountry() ? 17 : 13);
     flag->setFont(f);
-    flag->setFixedWidth(34);
+    flag->setFixedWidth(30);
     flag->setAlignment(Qt::AlignCenter);
 
     auto *texts = new QVBoxLayout;
     texts->setSpacing(0);
-    auto *main = new QLabel(title, w);
-    QFont mf = main->font();
-    mf.setBold(true);
-    main->setFont(mf);
+    auto *main = label(title, "rowTitle", w);
     texts->addWidget(main);
     if (!subtitle.isEmpty())
-        texts->addWidget(label(subtitle, "muted", w));
+        texts->addWidget(label(subtitle, "rowSub", w));
 
     auto *badge = new QLabel(w);
     badge->setObjectName(QStringLiteral("badge"));
-    badge->setStyleSheet(QStringLiteral("color:#10b981; font-weight:600;"));
+    badge->hide();
+
 
     auto *star = new QToolButton(w);
     star->setObjectName(QStringLiteral("star"));
@@ -316,9 +344,9 @@ QWidget *MainWindow::buildRow(const Target &t, const QString &title, const QStri
 
     if (withCitiesButton) {
         auto *cities = new QToolButton(w);
+        cities->setObjectName(QStringLiteral("chevron"));
         cities->setText(QStringLiteral("›"));
         cities->setToolTip(tr("Choisir une ville"));
-        cities->setStyleSheet(QStringLiteral("font-size:16pt; padding:0 8px; color:#94a3b8;"));
         const QString cc = t.countryCode;
         connect(cities, &QToolButton::clicked, this, [this, cc] { showCities(cc); });
         lay->addWidget(cities);
@@ -406,7 +434,7 @@ void MainWindow::fillCountries()
         auto *item = new QListWidgetItem(m_list);
         item->setData(kKeyRole, t.key());
         item->setData(kSearchRole, QStringLiteral("%1 %2").arg(countryName(cc), cc).toLower());
-        QWidget *row = buildRow(t, countryName(cc), tr("Meilleur serveur"), cities);
+        QWidget *row = buildRow(t, countryName(cc), QString(), cities);
         item->setSizeHint(row->sizeHint());
         m_list->setItemWidget(item, row);
         if (t.key() == selected)
@@ -443,6 +471,10 @@ void MainWindow::fillCities(const QString &cc, const QList<CliRow> &rows)
         QStringList sub;
         if (r.load >= 0)
             sub << loadText(r.load);
+        const QString dot = r.load < 0 ? QString()
+            : QStringLiteral("<span style=\"color:%1;\">●</span>&nbsp;")
+                  .arg(r.load < 40 ? QStringLiteral("#10b981")
+                       : r.load < 70 ? QStringLiteral("#f59e0b") : QStringLiteral("#f43f5e"));
         bool isCount = false;
         const int servers = r.instance.toInt(&isCount);
         if (isCount)
@@ -450,7 +482,7 @@ void MainWindow::fillCities(const QString &cc, const QList<CliRow> &rows)
         auto *item = new QListWidgetItem(m_list);
         item->setData(kKeyRole, t.key());
         item->setData(kSearchRole, r.city.toLower());
-        QWidget *row = buildRow(t, r.city, sub.join(QStringLiteral(" · ")), false);
+        QWidget *row = buildRow(t, r.city, dot + sub.join(QStringLiteral(" · ")), false);
         item->setSizeHint(row->sizeHint());
         m_list->setItemWidget(item, row);
     }
@@ -473,11 +505,12 @@ void MainWindow::refreshRowBadges()
         const bool match = t == m_currentTarget
             || (t.isCountry() && m_viewCountry.isEmpty() && t.countryCode == m_currentTarget.countryCode);
         if (match && connected)
-            badge->setText(tr("● Connecté"));
+            badge->setText(tr("Connecté"));
         else if (match && busy)
-            badge->setText(QStringLiteral("…"));
+            badge->setText(tr("Connexion…"));
         else
             badge->clear();
+        badge->setVisible(!badge->text().isEmpty());
     }
 }
 
@@ -488,6 +521,8 @@ void MainWindow::applyFilter()
         QListWidgetItem *it = m_list->item(i);
         const Target t = Target::fromKey(it->data(kKeyRole).toString());
         bool hidden = !q.isEmpty() && !it->data(kSearchRole).toString().contains(q);
+        if (m_favOnly && !m_favorites.contains(t.key()))
+            hidden = true;
         if (m_viewCountry.isEmpty() && m_catalog->isCountryChecked(t.countryCode)
             && !m_catalog->isCountryAvailable(t.countryCode))
             hidden = true; // no CyberGhost server in this country
@@ -615,7 +650,8 @@ void MainWindow::setUiState(UiState s)
             m_server->setText(tr("Importez un profil pour commencer"));
         else
             m_server->setText(tr("Prêt : %1").arg(describe(defaultTarget())));
-        m_timer->hide();
+        m_server->setToolTip(QString());
+        m_timer->setText(QStringLiteral("—"));
         m_since.invalidate();
         break;
     case UiState::Connecting:
@@ -623,19 +659,17 @@ void MainWindow::setUiState(UiState s)
         m_status->setText(tr("Connexion…"));
         m_status->setStyleSheet(QStringLiteral("color:#f59e0b;"));
         m_server->setText(where);
-        m_timer->hide();
+        m_timer->setText(QStringLiteral("…"));
         break;
     case UiState::Connected:
         m_power->setState(PowerButton::State::Connected);
         m_status->setText(tr("Protégé"));
         m_status->setStyleSheet(QStringLiteral("color:#10b981;"));
+        m_server->setText(where);
         if (const VpnProfile *p = profile(m_activeUuid))
-            m_server->setText(QStringLiteral("%1 · %2").arg(where, p->host.toHtmlEscaped()));
-        else
-            m_server->setText(where);
+            m_server->setToolTip(tr("Serveur : %1").arg(p->host));
         if (!m_since.isValid())
             m_since.start();
-        m_timer->show();
         tick();
         break;
     }
@@ -653,7 +687,8 @@ void MainWindow::setUiState(UiState s)
             if (old == UiState::Connected)
                 notify(tr("VPN déconnecté"), tr("Votre trafic n'est plus protégé."));
         } else {
-            m_ip->setText(tr("IP visible : …"));
+            m_ip->setText(QStringLiteral("…"));
+            m_place->setText(QStringLiteral("…"));
         }
     }
 
@@ -929,18 +964,18 @@ void MainWindow::fetchPublicIp()
     connect(reply, &QNetworkReply::finished, this, [this, reply] {
         reply->deleteLater();
         if (reply->error() != QNetworkReply::NoError) {
-            m_ip->setText(tr("IP visible : indisponible"));
+            m_ip->setText(tr("indisponible"));
+            m_place->setText(QStringLiteral("—"));
             return;
         }
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString ip = o.value("ip").toString();
         const QString city = o.value("city").toString();
         const QString cc = o.value("country").toString();
-        QString where = city;
-        if (!cc.isEmpty())
-            where += (where.isEmpty() ? QString() : QStringLiteral(", ")) + countryName(cc);
-        m_ip->setText(where.isEmpty() ? tr("IP visible : %1").arg(ip)
-                                      : tr("IP visible : %1 · %2").arg(ip, where));
+        m_ip->setText(ip.isEmpty() ? QStringLiteral("—") : ip);
+        const QString place = city.isEmpty() ? countryName(cc) : city;
+        m_place->setText(place.isEmpty() ? QStringLiteral("—")
+                         : QStringLiteral("%1 %2").arg(flagHtml(cc), place.toHtmlEscaped()));
     });
 }
 
