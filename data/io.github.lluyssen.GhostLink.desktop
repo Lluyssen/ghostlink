@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=GhostLink
+GenericName=Client VPN
+Comment=Interface graphique non officielle pour les profils OpenVPN CyberGhost
+Exec=ghostlink
+Icon=ghostlink
+Terminal=false
+Categories=Network;Security;Qt;
+Keywords=VPN;OpenVPN;CyberGhost;NetworkManager;
+StartupWMClass=ghostlink
