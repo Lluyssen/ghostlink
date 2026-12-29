@@ -28,7 +28,7 @@ constexpr int kSearchRole = Qt::UserRole + 2; // lower-case text matched by the 
 
 QString loadDot(int load)
 {
-    const char *colour = load < 40 ? "#10b981" : load < 70 ? "#f59e0b" : "#f43f5e";
+    const char *colour = load < 40 ? "#4cc38a" : load < 70 ? "#e5a443" : "#e5484d";
     return QStringLiteral("<span style=\"color:%1;\">●</span>&nbsp;").arg(QLatin1String(colour));
 }
 
@@ -53,11 +53,11 @@ LocationList::LocationList(CgCatalog *catalog, QWidget *parent)
 {
     auto *root = new QVBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
-    root->setSpacing(10);
+    root->setSpacing(12);
 
     // Header: back (cities view) + title + All / Favourites
     auto *header = new QHBoxLayout;
-    header->setSpacing(6);
+    header->setSpacing(4);
     m_back = new QToolButton(this);
     m_back->setObjectName(QStringLiteral("iconButton"));
     m_back->setText(QStringLiteral("‹"));
@@ -123,7 +123,7 @@ LocationList::LocationList(CgCatalog *catalog, QWidget *parent)
     importBtn->setObjectName(QStringLiteral("primary"));
     connect(importBtn, &QPushButton::clicked, this, &LocationList::importRequested);
     emptyLay->addWidget(emptyText);
-    emptyLay->addSpacing(10);
+    emptyLay->addSpacing(12);
     emptyLay->addWidget(importBtn, 0, Qt::AlignHCenter);
     emptyLay->addStretch();
 

@@ -3,7 +3,6 @@
 
 #include <QPainter>
 #include <QPainterPath>
-#include <QRadialGradient>
 
 namespace ghostlink {
 
@@ -65,26 +64,12 @@ void PowerButton::paintEvent(QPaintEvent *)
     case State::Connected:    accent = theme::kOk; break;
     }
 
-    // Soft halo
-    QRadialGradient halo(c, side / 2.0);
-    QColor h = accent;
-    h.setAlpha(m_state == State::Connected ? 90 : 45);
-    halo.setColorAt(0.70, h);
-    h.setAlpha(0);
-    halo.setColorAt(1.0, h);
-    p.setPen(Qt::NoPen);
-    p.setBrush(halo);
-    p.drawEllipse(outer);
-
-    // Body
-    const QRectF body = outer.adjusted(side * 0.12, side * 0.12, -side * 0.12, -side * 0.12);
-    QLinearGradient fill(body.topLeft(), body.bottomRight());
-    fill.setColorAt(0, theme::kCardHigh);
-    fill.setColorAt(1, theme::kCard);
-    p.setBrush(fill);
-    QPen ring(accent, side * 0.035);
-    if (m_hover || hasFocus())
-        ring.setColor(accent.lighter(125));
+    // Flat body on a raised surface; the ring carries the state colour.
+    const QRectF body = outer.adjusted(side * 0.08, side * 0.08, -side * 0.08, -side * 0.08);
+    p.setBrush(m_hover || isDown() ? theme::kCardHigh.lighter(108) : theme::kCardHigh);
+    QPen ring(accent, side * 0.03);
+    if (m_state == State::Disconnected && (m_hover || hasFocus()))
+        ring.setColor(theme::kSecondary);
     p.setPen(ring);
     p.drawEllipse(body);
 
@@ -99,7 +84,7 @@ void PowerButton::paintEvent(QPaintEvent *)
 
     // Power glyph
     const qreal g = body.width() * 0.30;
-    QPen glyph(m_state == State::Disconnected ? theme::kText : accent, side * 0.045,
+    QPen glyph(m_state == State::Disconnected ? theme::kText : accent, side * 0.04,
                Qt::SolidLine, Qt::RoundCap);
     if (isDown())
         glyph.setColor(glyph.color().darker(120));
