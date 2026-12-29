@@ -46,6 +46,11 @@ else
     sudo cmake --install "$BUILD_DIR"
 fi
 
+# Tray icon at every login (grey while the VPN is off). Skip with AUTOSTART=0.
+if [[ "${AUTOSTART:-1}" == "1" ]]; then
+    "$PREFIX/bin/ghostlink" --enable-autostart || true
+fi
+
 command -v update-desktop-database >/dev/null && \
     update-desktop-database "$PREFIX/share/applications" 2>/dev/null || true
 command -v gtk-update-icon-cache >/dev/null && \

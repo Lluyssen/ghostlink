@@ -27,7 +27,9 @@ cd ghostlink
 
 L'application est installée dans `~/.local`, sans droits root.
 
-Ensuite, ouvrez le menu des applications et tapez **CyberGhost**, **GhostLink** ou **VPN** : GhostLink apparaît et se lance sans terminal.
+Ensuite, ouvrez le menu des applications et tapez **GhostLink**, **CyberGhost**, **cyber** ou **VPN** : GhostLink apparaît et se lance sans terminal.
+
+L'installation ajoute aussi l'icône dans la barre du haut à chaque ouverture de session : grise quand le VPN est coupé, turquoise quand il est actif. Un clic ouvre la fenêtre, le clic droit donne « Se connecter ». Pour ne pas l'ajouter : `AUTOSTART=0 ./install.sh`, ou décochez l'option dans les paramètres.
 
 Pour désinstaller :
 
@@ -93,6 +95,7 @@ src/
 │   └── PublicIpService    IP publique et localisation
 ├── app/                   état de l'application
 │   ├── Settings           préférences et favoris enregistrés
+│   ├── Autostart          démarrage dans la barre système à la connexion
 │   └── ConnectionManager  état du VPN, choix du serveur, connexion
 └── ui/                    interface
     ├── MainWindow         assemble les éléments

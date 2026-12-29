@@ -8,20 +8,45 @@
 
 namespace ghostlink {
 
+namespace {
+constexpr int kRetryMs = 2000;
+constexpr int kMaxAttempts = 30; // about one minute
+} // namespace
+
 TrayController::TrayController(QWidget *window)
     : QObject(window)
     , m_window(window)
 {
-    if (!QSystemTrayIcon::isSystemTrayAvailable())
+    m_retry.setInterval(kRetryMs);
+    connect(&m_retry, &QTimer::timeout, this, &TrayController::tryCreate);
+    tryCreate();
+}
+
+void TrayController::tryCreate()
+{
+    if (QSystemTrayIcon::isSystemTrayAvailable()) {
+        m_retry.stop();
+        create();
         return;
-    m_tray = new QSystemTrayIcon(appIcon(), this);
-    auto *menu = new QMenu(window);
+    }
+    if (++m_attempts >= kMaxAttempts) {
+        m_retry.stop();
+        emit unavailable();
+        return;
+    }
+    if (!m_retry.isActive())
+        m_retry.start();
+}
+
+void TrayController::create()
+{
+    m_tray = new QSystemTrayIcon(this);
+    auto *menu = new QMenu(m_window);
     menu->addAction(tr("Afficher GhostLink"), this, &TrayController::showWindow);
-    m_toggle = menu->addAction(tr("Se connecter"), this, &TrayController::toggleRequested);
+    m_toggle = menu->addAction(QString(), this, &TrayController::toggleRequested);
     menu->addSeparator();
     menu->addAction(tr("Quitter"), this, &TrayController::quitRequested);
     m_tray->setContextMenu(menu);
-    m_tray->setToolTip(tr("GhostLink — non protégé"));
     connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
         if (r != QSystemTrayIcon::Trigger)
             return;
@@ -30,6 +55,7 @@ TrayController::TrayController(QWidget *window)
         else
             showWindow();
     });
+    applyState();
     m_tray->show();
 }
 
@@ -42,21 +68,26 @@ void TrayController::showWindow()
 
 void TrayController::setState(ConnectionManager::State state)
 {
-    using State = ConnectionManager::State;
-    m_connected = state == State::Connected;
+    m_state = state;
+    applyState();
+}
+
+void TrayController::applyState()
+{
     if (!m_tray)
         return;
-    m_tray->setIcon(appIcon(m_connected));
-    m_tray->setToolTip(state == State::Connected    ? tr("GhostLink — protégé")
-                       : state == State::Connecting ? tr("GhostLink — connexion…")
-                                                    : tr("GhostLink — non protégé"));
-    m_toggle->setText(state == State::Disconnected ? tr("Se connecter") : tr("Se déconnecter"));
+    using State = ConnectionManager::State;
+    m_tray->setIcon(trayIcon(m_state == State::Connected));
+    m_tray->setToolTip(m_state == State::Connected    ? tr("GhostLink — protégé")
+                       : m_state == State::Connecting ? tr("GhostLink — connexion…")
+                                                      : tr("GhostLink — non protégé"));
+    m_toggle->setText(m_state == State::Disconnected ? tr("Se connecter") : tr("Se déconnecter"));
 }
 
 void TrayController::notify(const QString &title, const QString &body)
 {
     if (m_tray && m_notify)
-        m_tray->showMessage(title, body, appIcon(m_connected), 4000);
+        m_tray->showMessage(title, body, appIcon(m_state == ConnectionManager::State::Connected), 4000);
 }
 
 } // namespace ghostlink

@@ -31,6 +31,11 @@ SettingsDialog::SettingsDialog(const Preferences &s, bool trayAvailable, QWidget
     m_start->setChecked(s.connectOnStart);
     lay->addWidget(m_start);
 
+    m_login = new QCheckBox(tr("Afficher l'icône dans la barre système dès l'ouverture de session"), this);
+    m_login->setChecked(s.startAtLogin);
+    lay->addWidget(m_login);
+    lay->addWidget(ui::makeHint(tr("L'icône reste grise tant que le VPN est coupé."), this));
+
     m_tray = new QCheckBox(tr("Fermer la fenêtre réduit dans la barre système"), this);
     m_tray->setChecked(s.closeToTray && trayAvailable);
     m_tray->setEnabled(trayAvailable);
@@ -54,6 +59,7 @@ Preferences SettingsDialog::settings() const
     s.connectOnStart = m_start->isChecked();
     s.closeToTray = m_tray->isChecked();
     s.notifications = m_notify->isChecked();
+    s.startAtLogin = m_login->isChecked();
     return s;
 }
 

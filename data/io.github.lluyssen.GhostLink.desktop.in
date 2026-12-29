@@ -9,5 +9,5 @@ Icon=ghostlink
 Terminal=false
 StartupNotify=true
 StartupWMClass=ghostlink
-Categories=Network;System;Security;Qt;
-Keywords=cyberghost;cybergost;cyber ghost;ghost;vpn;openvpn;networkmanager;
+Categories=Network;Qt;
+Keywords=ghostlink;gostlink;ghost;gost;link;cyberghost;cybergost;cyberghostvpn;cyber;cyber ghost;vpn;openvpn;proxy;tunnel;networkmanager;
