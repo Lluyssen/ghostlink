@@ -162,11 +162,13 @@ void MainWindow::onStateChanged(State state)
     switch (state) {
     case State::Connected:
         m_card->clearError();
-        m_ip->refresh();
+        m_card->setPublicIpPending();
+        m_ip->refresh(1500); // let routes and DNS settle first
         m_tray->notify(tr("VPN connecté"), ui::locationHtml(m_conn->currentTarget(), false));
         break;
     case State::Disconnected:
-        m_ip->refresh();
+        m_card->setPublicIpPending();
+        m_ip->refresh(1500);
         m_tray->notify(tr("VPN déconnecté"), tr("Votre trafic n'est plus protégé."));
         break;
     case State::Connecting:
