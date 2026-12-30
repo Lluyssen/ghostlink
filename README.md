@@ -69,6 +69,33 @@ Pour désinstaller :
 
 Un seul profil suffit : tous les pays et toutes les villes deviennent accessibles.
 
+### Enregistrer les identifiants une fois pour toutes
+
+Les identifiants à utiliser sont toujours ceux de l'appareil (**Username** et **Password** de la page CyberGhost *Configure device*), jamais l'e-mail et le mot de passe du compte.
+
+Si GhostLink affiche `vpn.secret.password not given in passwd-file and nmcli cannot ask without '--ask' option`, le mot de passe n'est pas enregistré dans le profil. Enregistrez-le une fois, de l'une de ces deux façons :
+
+**Dans GhostLink** (le plus simple) : menu **⋮**, puis **Identifiants VPN…**, entrez le Username et le Password de l'appareil, puis **Enregistrer**. GhostLink ouvre aussi cette fenêtre tout seul quand le mot de passe manque.
+
+**Dans les paramètres d'Ubuntu** :
+
+1. Ouvrez **Paramètres**, puis **Réseau**.
+2. Dans la section **VPN**, cliquez sur la roue dentée du profil CyberGhost.
+3. Dans l'onglet **Identité**, mettez le Username de l'appareil.
+4. Cliquez sur l'icône dans le champ mot de passe et choisissez **Enregistrer le mot de passe pour tous les utilisateurs**.
+5. Tapez le Password de l'appareil, puis **Appliquer**.
+
+Le mot de passe est alors gardé dans le profil NetworkManager, un fichier lisible seulement par root, et n'est plus demandé.
+
+### Connexion automatique au démarrage
+
+Dans GhostLink, menu **⋮**, puis **Paramètres**, cochez :
+
+- **Se connecter au dernier serveur au lancement** ;
+- **Afficher l'icône dans la barre système dès l'ouverture de session**.
+
+À chaque démarrage du PC, GhostLink se lance dans la barre du haut et se connecte tout seul au dernier lieu utilisé.
+
 ### Au quotidien
 
 | Action | Comment |
