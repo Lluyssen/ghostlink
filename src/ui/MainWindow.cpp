@@ -346,14 +346,24 @@ void MainWindow::closeEvent(QCloseEvent *event)
         return;
     }
     event->accept();
-    qApp->quit();
+    quitApp();
 }
 
+// Quitting also brings the VPN down: the tunnel belongs to NetworkManager and
+// would otherwise stay up with no window or tray icon left to stop it.
 void MainWindow::quitApp()
 {
+    if (m_quitting)
+        return;
     m_quitting = true;
-    close();
-    qApp->quit();
+    hide();
+    if (m_conn->state() == ConnectionManager::State::Disconnected) {
+        qApp->quit();
+        return;
+    }
+    // Leave anyway if NetworkManager does not answer in time.
+    QTimer::singleShot(10000, qApp, &QCoreApplication::quit);
+    m_conn->disconnect([] { qApp->quit(); });
 }
 
 } // namespace ghostlink
