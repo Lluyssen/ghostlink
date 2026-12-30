@@ -5,6 +5,8 @@
 
 #include <QMainWindow>
 
+#include <functional>
+
 namespace ghostlink {
 
 class CgCatalog;
@@ -38,7 +40,8 @@ private:
     Target defaultTarget() const;
 
     void importProfile();
-    void editCredentials(const QStringList &uuids);
+    // `onSaved` runs once the credentials are stored in the profile.
+    void editCredentials(const QStringList &uuids, std::function<void()> onSaved = {});
     void openSettings();
     void showAbout();
     void showError(const QString &message);

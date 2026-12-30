@@ -46,6 +46,8 @@ signals:
     void profilesChanged();
     void profilesLoadedFirstTime();
     void errorOccurred(const QString &message);
+    // The profile has no stored password: ask for it, then call connectTo(target).
+    void credentialsRequired(const ghostlink::Target &target);
 
 private:
     void onProfiles(const QList<VpnProfile> &profiles);

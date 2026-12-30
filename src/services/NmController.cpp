@@ -56,9 +56,14 @@ QString humanError(const QString &err)
     QString e = firstLine(err);
     if (e.startsWith(QLatin1String("Error: ")))
         e = e.mid(7);
+    // nmcli runs without a terminal here, so it cannot ask for a password that
+    // is not stored in the profile ("... not given in passwd-file and nmcli
+    // cannot ask without '--ask' option").
     if (e.contains(QLatin1String("secrets were required"), Qt::CaseInsensitive)
-        || e.contains(QLatin1String("no secrets"), Qt::CaseInsensitive))
-        return QStringLiteral("Identifiants VPN manquants : ouvrez « Identifiants » dans le menu.");
+        || e.contains(QLatin1String("no secrets"), Qt::CaseInsensitive)
+        || e.contains(QLatin1String("passwd-file"), Qt::CaseInsensitive)
+        || e.contains(QLatin1String("cannot ask"), Qt::CaseInsensitive))
+        return NmController::missingSecretsMessage();
     if (e.contains(QLatin1String("Timeout"), Qt::CaseInsensitive))
         return QStringLiteral("Le serveur ne répond pas (délai dépassé). Identifiants corrects ?");
     return e.isEmpty() ? QStringLiteral("Erreur inconnue de NetworkManager.") : e;
@@ -69,6 +74,11 @@ QString humanError(const QString &err)
 NmController::NmController(QObject *parent)
     : QObject(parent)
 {
+}
+
+QString NmController::missingSecretsMessage()
+{
+    return QStringLiteral("Mot de passe VPN introuvable : saisissez les identifiants de l'appareil.");
 }
 
 bool NmController::nmcliAvailable() const
